@@ -1,0 +1,27 @@
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+sqlalchemy
+alembic
+python-jose[cryptography]
+passlib[bcrypt]
+python-multipart
+aiofiles
+httpx
+python-dotenv
+
+# ML (using pre-installed or optional packages in .venv313)
+# numpy
+# pandas
+# scipy
+# scikit-learn
+# torch
+# wfdb
+
+# Dev
+pytest
+pytest-asyncio
+httpx
+
+

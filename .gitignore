@@ -1,0 +1,47 @@
+# Virtual environments
+.venv/
+.venv-1/
+.venv313/
+venv/
+ENV/
+env/
+
+# Python cache and build files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+
+# Node.js
+node_modules/
+dist/
+build/
+.svelte-kit/
+.next/
+
+# Environment files and credentials
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Databases
+*.db
+*.sqlite3
+
+# Large dataset files and models
+ECG_Arrhythmia/dataset/
+ECG_Arrhythmia/processed_data/
+ECG_Arrhythmia/ECG-Arrythmia-Detection/data/
+ECG_Arrhythmia/ECG-Arrythmia-Detection/models/
+*.keras
+*.h5
+*.pkl
+*.pt
+*.onnx
+
+# OS generated files
+.DS_Store
+Thumbs.db
