@@ -238,13 +238,12 @@ export function ArrhythmiaClassificationCard({
               className={cn(
                 'flex items-center justify-between p-3 rounded-xl transition-all',
                 isDetected
-                  ? 'ring-1'
+                  ? ''
                   : 'bg-surface-50 dark:bg-surface-800/50',
               )}
               style={isDetected ? {
                 background: `${entry.color}10`,
-                ringColor: `${entry.color}30`,
-                borderColor: `${entry.color}30`,
+                outline: `1px solid ${entry.color}30`,
               } : {}}
             >
               <div className="flex items-center gap-3">

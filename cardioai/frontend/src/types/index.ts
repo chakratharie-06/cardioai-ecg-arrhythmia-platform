@@ -65,11 +65,9 @@ export interface ECGRecord {
 // ── ECG Signal Data (for visualization) ──────────────────────────
 
 export interface ECGSignalData {
-  time: number[];       // seconds
-  raw: number[];        // mV — original signal
-  filtered: number[];   // mV — after preprocessing
-  segmented?: number[]; // normalized beat segments
-  sampling_rate: number;
+  time: number[];
+  signal: number[];
+  lead_names?: string[];
 }
 
 // ── Analysis Result ──────────────────────────────────────────────
