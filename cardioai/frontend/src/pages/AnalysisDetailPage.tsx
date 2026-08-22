@@ -29,12 +29,19 @@ export default function AnalysisDetailPage() {
   }, [id]);
 
   const handleDownloadReport = async () => {
-    if (!id) return;
+    if (!id || !result) return;
     setReportLoading(true);
     try {
-      const { download_url } = await reportsApi.generate(id);
-      if (download_url !== '#') window.open(download_url, '_blank');
-      else alert('Report generation will be available once the backend is connected.');
+      const blobUrl = await reportsApi.downloadPdf(id, result);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = `cardioai_report_${id.slice(-8)}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      console.error('Failed to download report:', err);
     } finally {
       setReportLoading(false);
     }

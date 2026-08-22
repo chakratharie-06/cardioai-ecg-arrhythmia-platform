@@ -12,7 +12,7 @@ import { useTheme } from '@/hooks/useTheme';
 const NAV = [
   { to: '/dashboard',    icon: <LayoutDashboard size={18} />, label: 'Dashboard' },
   { to: '/ecg-analysis', icon: <Upload size={18} />,          label: 'ECG Analysis' },
-  { to: '/patients',     icon: <Users size={18} />,           label: 'Patients' },
+  { to: '/patients',     icon: <Users size={18} />,           label: 'ECG Records' },
   { to: '/history',      icon: <Clock size={18} />,           label: 'History' },
   { to: '/reports',      icon: <FileText size={18} />,        label: 'Reports' },
   { to: '/analytics',    icon: <BarChart2 size={18} />,       label: 'Analytics' },
@@ -53,9 +53,7 @@ export function AppLayout() {
           {/* Logo */}
           <div className="flex items-center justify-between h-16 px-5 border-b border-surface-100 dark:border-surface-800 flex-shrink-0">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-xl bg-brand-gradient flex items-center justify-center">
-                <Heart size={16} className="text-white" fill="white" />
-              </div>
+              <img src="/logo.jpg" className="w-8 h-8 rounded-xl object-cover border border-surface-100 dark:border-surface-800" alt="CardioAI Logo" />
               <div>
                 <p className="text-sm font-bold text-surface-900 dark:text-surface-100 leading-none">CardioAI</p>
                 <p className="text-xs text-surface-400 leading-none mt-0.5">ECG Intelligence</p>
@@ -184,9 +182,7 @@ export function AuthLayout() {
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="flex items-center justify-center gap-3 mb-8">
-          <div className="w-12 h-12 rounded-2xl bg-brand-gradient flex items-center justify-center shadow-glow">
-            <Heart size={24} className="text-white" fill="white" />
-          </div>
+          <img src="/logo.jpg" className="w-12 h-12 rounded-2xl object-cover shadow-glow border border-surface-200/10" alt="CardioAI Logo" />
           <div>
             <p className="text-2xl font-bold text-surface-900 dark:text-surface-100">CardioAI</p>
             <p className="text-xs text-surface-400">AI ECG Intelligence Platform</p>

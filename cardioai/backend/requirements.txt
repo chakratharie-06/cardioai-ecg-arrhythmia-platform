@@ -2,6 +2,7 @@ fastapi
 uvicorn[standard]
 pydantic
 pydantic-settings
+email-validator
 sqlalchemy
 alembic
 python-jose[cryptography]
@@ -11,13 +12,14 @@ aiofiles
 httpx
 python-dotenv
 
-# ML (using pre-installed or optional packages in .venv313)
-# numpy
-# pandas
-# scipy
-# scikit-learn
-# torch
-# wfdb
+# ML — required for real Keras inference
+tensorflow
+scipy
+numpy
+pandas
+
+# PDF report generation
+reportlab
 
 # Dev
 pytest

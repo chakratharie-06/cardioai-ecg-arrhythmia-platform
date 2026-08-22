@@ -1,5 +1,7 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { cn } from '@/utils';
+import { ZoomIn, ZoomOut, RotateCcw, Ruler, Move } from 'lucide-react';
+import { Button } from '@/components/ui';
 
 interface ECGViewerProps {
   time: number[];
@@ -11,26 +13,37 @@ interface ECGViewerProps {
   className?: string;
   animateIn?: boolean;
   compact?: boolean;
+  caliperMode?: boolean;
+  samplingRate?: number;
 }
 
 /**
  * High-performance canvas-based ECG waveform renderer
  * Uses HTML5 Canvas for smooth 60fps rendering
+ * Now includes zoom, pan, and a clinical measurement caliper tool
  */
 export function ECGViewer({
-  time, signal, label,
+  time,
+  signal,
+  label,
   color = '#6366f1',
   height = 180,
   showGrid = true,
   className,
   animateIn = false,
   compact = false,
+  caliperMode = false,
+  samplingRate = 360,
 }: ECGViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState(0);
   const isDragging = useRef(false);
   const lastX = useRef(0);
+
+  // Caliper coordinates in sample space: { sampleIdx: number, val: number }
+  const [caliperStart, setCaliperStart] = useState<{ sampleIdx: number; val: number } | null>(null);
+  const [caliperEnd, setCaliperEnd] = useState<{ sampleIdx: number; val: number } | null>(null);
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -117,13 +130,91 @@ export function ECGViewer({
     ctx.stroke();
     ctx.shadowBlur = 0;
 
+    // Helper to translate sample coordinate coordinates to canvas coordinates
+    const getScreenCoords = (sampleIdx: number, val: number) => {
+      if (sampleIdx < startIdx || sampleIdx > endIdx) return null;
+      const sampleOffset = sampleIdx - startIdx;
+      const sx = (sampleOffset / (endIdx - startIdx - 1)) * W;
+      const sy = padding.top + drawH - ((val - sigMin) / sigRange) * drawH;
+      return { x: sx, y: sy };
+    };
+
+    // Draw the caliper overlay (Measure Mode)
+    if (caliperMode && caliperStart && caliperEnd) {
+      const pStart = getScreenCoords(caliperStart.sampleIdx, caliperStart.val);
+      const pEnd = getScreenCoords(caliperEnd.sampleIdx, caliperEnd.val);
+
+      if (pStart && pEnd) {
+        const caliperColor = '#06b6d4'; // Glowing Teal Caliper
+
+        // Draw vertical start indicator line
+        ctx.beginPath();
+        ctx.strokeStyle = caliperColor;
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1;
+        ctx.moveTo(pStart.x, 0);
+        ctx.lineTo(pStart.x, H);
+        ctx.stroke();
+
+        // Draw vertical end indicator line
+        ctx.beginPath();
+        ctx.moveTo(pEnd.x, 0);
+        ctx.lineTo(pEnd.x, H);
+        ctx.stroke();
+
+        // Draw horizontal measurement line
+        ctx.beginPath();
+        ctx.setLineDash([]);
+        ctx.moveTo(pStart.x, pStart.y);
+        ctx.lineTo(pEnd.x, pStart.y);
+        ctx.stroke();
+
+        // Draw tick marks at the caliper endpoints
+        ctx.beginPath();
+        ctx.moveTo(pStart.x, pStart.y - 8); ctx.lineTo(pStart.x, pStart.y + 8);
+        ctx.moveTo(pEnd.x, pStart.y - 8); ctx.lineTo(pEnd.x, pStart.y + 8);
+        ctx.stroke();
+
+        // Calculate measurements
+        const diffSamples = Math.abs(caliperEnd.sampleIdx - caliperStart.sampleIdx);
+        const ms = diffSamples * (1000 / samplingRate);
+        const mv = Math.abs(caliperEnd.val - caliperStart.val);
+        const bpm = ms > 0 ? Math.round(60000 / ms) : 0;
+
+        // Render stats bubble popup
+        const text = `${ms.toFixed(0)} ms | ${mv.toFixed(2)} mV${bpm > 0 ? ` | ${bpm} BPM` : ''}`;
+        ctx.font = 'bold 11px Inter, system-ui, sans-serif';
+        const textWidth = ctx.measureText(text).width;
+        const boxW = textWidth + 16;
+        const boxH = 22;
+        const boxX = Math.max(8, Math.min(W - boxW - 8, (pStart.x + pEnd.x) / 2 - boxW / 2));
+        const boxY = Math.max(8, pStart.y - 30);
+
+        // Glassmorphism stats popup container
+        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.95)';
+        ctx.strokeStyle = caliperColor;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(boxX, boxY, boxW, boxH, 6) : ctx.rect(boxX, boxY, boxW, boxH);
+        ctx.fill();
+        ctx.stroke();
+
+        // Stats text
+        ctx.fillStyle = isDark ? '#22d3ee' : '#0891b2';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, boxX + boxW / 2, boxY + boxH / 2);
+        ctx.textAlign = 'left'; // Reset alignment
+      }
+    }
+
     // Label
     if (label) {
       ctx.fillStyle = isDark ? 'rgba(148,163,184,0.8)' : 'rgba(100,116,139,0.8)';
       ctx.font = '10px Inter, system-ui, sans-serif';
       ctx.fillText(label, 8, H - 6);
     }
-  }, [signal, color, showGrid, label, zoom, pan, compact]);
+  }, [signal, color, showGrid, label, zoom, pan, compact, caliperMode, caliperStart, caliperEnd, samplingRate]);
 
   // Redraw on changes
   useEffect(() => {
@@ -144,28 +235,92 @@ export function ECGViewer({
     return () => mo.disconnect();
   }, [draw]);
 
-  // Pan controls
-  const handleMouseDown = (e: React.MouseEvent) => {
-    isDragging.current = true;
-    lastX.current = e.clientX;
-  };
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDragging.current || !canvasRef.current) return;
-    const dx = e.clientX - lastX.current;
-    lastX.current = e.clientX;
+  // Translate client coordinate space to canvas sample space index & voltage value
+  const getSampleFromCoords = (clientX: number, clientY: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    const W = rect.width;
+    const H = rect.height;
+
     const totalSamples = signal.length;
     const visibleSamples = Math.floor(totalSamples / zoom);
-    const panDelta = -dx / canvasRef.current.clientWidth / zoom;
-    const maxPan = 1 - visibleSamples / totalSamples;
-    setPan((p) => Math.max(0, Math.min(maxPan, p + panDelta)));
+    const startIdx = Math.max(0, Math.min(
+      Math.floor(pan * totalSamples),
+      totalSamples - visibleSamples,
+    ));
+    const endIdx = Math.min(totalSamples, startIdx + visibleSamples);
+
+    const percentX = x / W;
+    const sampleIdx = Math.floor(startIdx + percentX * (endIdx - startIdx - 1));
+
+    // Get value range
+    const visibleSignal = signal.slice(startIdx, endIdx);
+    const sigMin = Math.min(...visibleSignal);
+    const sigMax = Math.max(...visibleSignal);
+    const sigRange = sigMax - sigMin || 1;
+
+    const padding = { top: H * 0.08, bottom: H * 0.08 };
+    const drawH = H - padding.top - padding.bottom;
+
+    const percentY = 1 - (y - padding.top) / drawH;
+    const val = sigMin + percentY * sigRange;
+
+    return { sampleIdx, val };
   };
-  const handleMouseUp = () => { isDragging.current = false; };
+
+  // Click & Drag controls
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (caliperMode) {
+      const pt = getSampleFromCoords(e.clientX, e.clientY);
+      if (pt) {
+        setCaliperStart(pt);
+        setCaliperEnd(pt);
+      }
+      isDragging.current = true;
+    } else {
+      isDragging.current = true;
+      lastX.current = e.clientX;
+    }
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDragging.current || !canvasRef.current) return;
+    if (caliperMode) {
+      const pt = getSampleFromCoords(e.clientX, e.clientY);
+      if (pt) {
+        setCaliperEnd(pt);
+      }
+    } else {
+      const dx = e.clientX - lastX.current;
+      lastX.current = e.clientX;
+      const totalSamples = signal.length;
+      const visibleSamples = Math.floor(totalSamples / zoom);
+      const panDelta = -dx / canvasRef.current.clientWidth / zoom;
+      const maxPan = 1 - visibleSamples / totalSamples;
+      setPan((p) => Math.max(0, Math.min(maxPan, p + panDelta)));
+    }
+  };
+
+  const handleMouseUp = () => {
+    isDragging.current = false;
+    // Clear active caliper overlay on simple single click
+    if (caliperMode && caliperStart && caliperEnd) {
+      if (caliperStart.sampleIdx === caliperEnd.sampleIdx) {
+        setCaliperStart(null);
+        setCaliperEnd(null);
+      }
+    }
+  };
 
   return (
     <canvas
       ref={canvasRef}
       className={cn(
-        'w-full block cursor-grab active:cursor-grabbing select-none',
+        'w-full block select-none',
+        caliperMode ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing',
         className,
       )}
       style={{ height }}
@@ -179,9 +334,6 @@ export function ECGViewer({
 
 // ── ECG Waveform Card ──────────────────────────────────────────
 
-import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
-import { Button } from '@/components/ui';
-
 interface ECGWaveformCardProps {
   rawSignal?: { time: number[]; signal: number[] };
   filteredSignal?: { time: number[]; signal: number[] };
@@ -194,12 +346,18 @@ interface ECGWaveformCardProps {
 }
 
 export function ECGWaveformCard({
-  rawSignal, filteredSignal,
-  samplingRate = 360, duration = 30, heartRate = 72, signalQuality = 'Good',
-  isLoading, className,
+  rawSignal,
+  filteredSignal,
+  samplingRate = 360,
+  duration = 30,
+  heartRate = 72,
+  signalQuality = 'Good',
+  isLoading,
+  className,
 }: ECGWaveformCardProps) {
   const [view, setView] = useState<'raw' | 'filtered'>('filtered');
   const [zoom, setZoom] = useState(1);
+  const [caliperActive, setCaliperActive] = useState(false);
 
   const activeSignal = view === 'raw' ? rawSignal : filteredSignal;
 
@@ -213,7 +371,7 @@ export function ECGWaveformCard({
             Lead II Signal
           </h3>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* View toggle */}
           <div className="flex items-center gap-1 bg-surface-100 dark:bg-surface-800 rounded-lg p-1">
             {(['raw', 'filtered'] as const).map((v) => (
@@ -231,6 +389,37 @@ export function ECGWaveformCard({
               </button>
             ))}
           </div>
+
+          {/* Caliper vs Pan Toggle */}
+          <div className="flex items-center gap-1 bg-surface-100 dark:bg-surface-800 rounded-lg p-1">
+            <button
+              onClick={() => setCaliperActive(false)}
+              className={cn(
+                'px-2 py-1 rounded-md text-xs font-medium transition-all flex items-center gap-1.5',
+                !caliperActive
+                  ? 'bg-white dark:bg-surface-700 text-indigo-600 shadow-sm'
+                  : 'text-surface-500 hover:text-surface-700 dark:hover:text-surface-300',
+              )}
+              title="Pan mode: Drag waveform to scroll"
+            >
+              <Move size={12} />
+              <span>Pan</span>
+            </button>
+            <button
+              onClick={() => setCaliperActive(true)}
+              className={cn(
+                'px-2 py-1 rounded-md text-xs font-medium transition-all flex items-center gap-1.5',
+                caliperActive
+                  ? 'bg-white dark:bg-surface-700 text-indigo-600 shadow-sm'
+                  : 'text-surface-500 hover:text-surface-700 dark:hover:text-surface-300',
+              )}
+              title="Caliper mode: Click & drag to measure intervals"
+            >
+              <Ruler size={12} />
+              <span>Caliper</span>
+            </button>
+          </div>
+
           {/* Zoom controls */}
           <div className="flex gap-1">
             <button
@@ -250,7 +439,7 @@ export function ECGWaveformCard({
             <button
               onClick={() => setZoom(1)}
               className="w-7 h-7 rounded-lg flex items-center justify-center text-surface-500 hover:bg-surface-100 dark:hover:bg-surface-800 hover:text-indigo-600 transition-all"
-              title="Reset"
+              title="Reset Zoom"
             >
               <RotateCcw size={14} />
             </button>
@@ -294,14 +483,24 @@ export function ECGWaveformCard({
             height={176}
             color={view === 'raw' ? '#94a3b8' : '#6366f1'}
             label={view === 'raw' ? 'Original signal' : 'Preprocessed signal'}
+            caliperMode={caliperActive}
+            samplingRate={samplingRate}
           />
         )}
       </div>
 
-      {/* Drag hint */}
-      {activeSignal && zoom > 1 && (
-        <div className="px-5 py-2 text-center">
-          <p className="text-xs text-surface-400">Drag to pan • Zoom {zoom.toFixed(1)}×</p>
+      {/* Helper User Guide Panel */}
+      {activeSignal && (
+        <div className="px-5 py-2 border-t border-surface-100 dark:border-surface-800 bg-surface-50/50 dark:bg-surface-800/20 text-center">
+          {caliperActive ? (
+            <p className="text-xs text-indigo-600 dark:text-indigo-400 font-medium animate-pulse">
+              📏 Caliper Active: Click & drag on the signal grid to measure intervals manually. Click once to clear.
+            </p>
+          ) : (
+            <p className="text-xs text-surface-400">
+              💡 Tip: Use zoom buttons and drag the waveform left/right to pan and view long-duration signals.
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -320,7 +519,10 @@ interface PreprocessingComparisonProps {
 }
 
 export function PreprocessingComparison({
-  rawSignal, filteredSignal, steps = [], className,
+  rawSignal,
+  filteredSignal,
+  steps = [],
+  className,
 }: PreprocessingComparisonProps) {
   return (
     <div className={cn('grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] gap-4 items-center', className)}>

@@ -121,3 +121,17 @@ async def get_patient_history(id: str, db: Session = Depends(get_db), current_us
         )
     records = db.query(ECGRecord).filter(ECGRecord.patient_id == id).all()
     return records
+
+
+from app.api.analysis import AnalysisResultResponse, enrich_analysis
+
+@router.get("/{id}/analyses", response_model=List[AnalysisResultResponse])
+async def get_patient_analyses(id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    patient = db.query(Patient).filter(Patient.id == id).first()
+    if not patient:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Patient not found"
+        )
+    analyses = db.query(AnalysisResult).filter(AnalysisResult.patient_id == id).order_by(AnalysisResult.analyzed_at.asc()).all()
+    return [enrich_analysis(a, db) for a in analyses]

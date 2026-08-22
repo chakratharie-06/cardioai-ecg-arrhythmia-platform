@@ -13,6 +13,7 @@ import ECGAnalysisPage   from '@/pages/ECGAnalysisPage';
 import AnalysisDetailPage from '@/pages/AnalysisDetailPage';
 import HistoryPage       from '@/pages/HistoryPage';
 import PatientsPage      from '@/pages/PatientsPage';
+import PatientDetailPage from '@/pages/PatientDetailPage';
 import ReportsPage       from '@/pages/ReportsPage';
 import AnalyticsPage     from '@/pages/AnalyticsPage';
 import SettingsPage      from '@/pages/SettingsPage';
@@ -70,7 +71,7 @@ export default function App() {
               <Route path="/analysis/:id"     element={<AnalysisDetailPage />} />
               <Route path="/history"          element={<HistoryPage />} />
               <Route path="/patients"         element={<PatientsPage />} />
-              <Route path="/patients/:id"     element={<PatientsPage />} />
+              <Route path="/patients/:id"     element={<PatientDetailPage />} />
               <Route path="/reports"          element={<ReportsPage />} />
               <Route path="/analytics"        element={<AnalyticsPage />} />
               <Route path="/settings"         element={<SettingsPage />} />

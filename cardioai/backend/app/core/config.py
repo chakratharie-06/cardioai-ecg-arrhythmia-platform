@@ -19,7 +19,9 @@ class Settings(BaseSettings):
     # Database
     database_url: str = "sqlite:///./cardioai.db"
 
-    # ML
+    # ML — keras model (relative to the backend/ directory)
+    keras_model_path: str = "../../ECG_Arrhythmia/ECG-Arrythmia-Detection/models/ecg_cnn_model.keras"
+    # Legacy paths (kept for reference)
     model_path: str = "../ml/models/cardioai_cnn_lstm.pt"
     model_config_path: str = "../ml/models/model_config.json"
     class_mapping_path: str = "../ml/models/class_mapping.json"

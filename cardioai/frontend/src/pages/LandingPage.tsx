@@ -4,9 +4,9 @@ import { Heart, Activity, Shield, Zap, ArrowRight, ChevronRight, Brain, Database
 import { Button } from '@/components/ui';
 import { generateMockECGData } from '@/utils';
 
-// ── Animated ECG Hero Line ─────────────────────────────────────
+// ── Animated 3D ECG Hero Mesh Canvas ───────────────────────────
 
-function HeroECGCanvas() {
+function Hero3DCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<number>(0);
   const offsetRef = useRef(0);
@@ -15,8 +15,8 @@ function HeroECGCanvas() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const { time, signal } = generateMockECGData(20, 360, 72, false);
-    const isDark = document.documentElement.classList.contains('dark');
+    // Generate mock signal data
+    const { signal } = generateMockECGData(20, 360, 72, false);
 
     function draw() {
       if (!canvas) return;
@@ -32,42 +32,139 @@ function HeroECGCanvas() {
 
       ctx.clearRect(0, 0, W, H);
 
-      const totalPts = signal.length;
-      const visiblePts = Math.floor(totalPts * 0.35);
+      // 3D perspective setup
+      const fov = 350;
+      const centerX = W / 2;
+      const centerY = H / 2 + 10;
+      
+      const pitch = 0.45; // angle to tilt the grid down (X rotation)
+      const yaw = -0.3;  // angle to rotate the grid slightly (Y rotation)
 
-      // Draw ECG line with scrolling effect
-      const startIdx = Math.floor(offsetRef.current) % totalPts;
+      // Project 3D coordinates (x, y, z) to 2D screen coordinates
+      function project(x: number, y: number, z: number) {
+        // Rotate around Y-axis (yaw)
+        const cosY = Math.cos(yaw);
+        const sinY = Math.sin(yaw);
+        const x1 = x * cosY - z * sinY;
+        const z1 = x * sinY + z * cosY;
 
-      const gradient = ctx.createLinearGradient(0, 0, W, 0);
-      gradient.addColorStop(0, 'rgba(99,102,241,0)');
-      gradient.addColorStop(0.2, 'rgba(99,102,241,0.6)');
-      gradient.addColorStop(0.8, 'rgba(139,92,246,0.8)');
-      gradient.addColorStop(1, 'rgba(99,102,241,0)');
+        // Rotate around X-axis (pitch)
+        const cosX = Math.cos(pitch);
+        const sinX = Math.sin(pitch);
+        const y2 = y * cosX - z1 * sinX;
+        const z2 = y * sinX + z1 * cosX;
 
+        // Translate depth so it is in front of the camera
+        const depth = z2 + 250;
+        if (depth <= 0) return null;
+
+        const scale = fov / depth;
+        return {
+          x: centerX + x1 * scale,
+          y: centerY + y2 * scale,
+          depth: depth
+        };
+      }
+
+      // Draw 3D Grid on the floor
+      const gridW = 550;
+      const gridD = 650;
+      const gridY = 30; // Floor height
+      const zOffset = (offsetRef.current * 2) % 40;
+
+      ctx.lineWidth = 1;
+      
+      // Draw grid lines along depth (Z)
+      for (let x = -gridW / 2; x <= gridW / 2; x += 40) {
+        ctx.beginPath();
+        let first = true;
+        for (let z = 0; z <= gridD; z += 10) {
+          const pt = project(x, gridY, z);
+          if (pt) {
+            // Fade out as depth increases (depth fog effect)
+            const alpha = Math.max(0, 1 - z / gridD) * 0.12;
+            ctx.strokeStyle = `rgba(99, 102, 241, ${alpha})`;
+            if (first) {
+              ctx.moveTo(pt.x, pt.y);
+              first = false;
+            } else {
+              ctx.lineTo(pt.x, pt.y);
+            }
+          }
+        }
+        ctx.stroke();
+      }
+
+      // Draw grid lines across width (X)
+      for (let z = -zOffset; z <= gridD; z += 40) {
+        if (z < 0) continue;
+        ctx.beginPath();
+        let first = true;
+        for (let x = -gridW / 2; x <= gridW / 2; x += 10) {
+          const pt = project(x, gridY, z);
+          if (pt) {
+            const alpha = Math.max(0, 1 - z / gridD) * 0.12;
+            ctx.strokeStyle = `rgba(99, 102, 241, ${alpha})`;
+            if (first) {
+              ctx.moveTo(pt.x, pt.y);
+              first = false;
+            } else {
+              ctx.lineTo(pt.x, pt.y);
+            }
+          }
+        }
+        ctx.stroke();
+      }
+
+      // Draw the floating glowing ECG wave in 3D space
+      const waveLength = 280;
+      const scrollIndex = Math.floor(offsetRef.current) % signal.length;
+      
       ctx.beginPath();
-      ctx.strokeStyle = gradient;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 3;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
+      
+      // Neon glow effect
       ctx.shadowColor = '#6366f1';
-      ctx.shadowBlur = 8;
+      ctx.shadowBlur = 10;
 
-      const sigMin = Math.min(...signal);
-      const sigMax = Math.max(...signal);
-      const sigRange = sigMax - sigMin;
-      const padding = H * 0.15;
-      const drawH = H - padding * 2;
+      let firstPt = true;
+      for (let i = 0; i < waveLength; i += 2) {
+        // Map line to Z depth
+        const z = (i / waveLength) * gridD;
+        const sigIdx = (scrollIndex + i) % signal.length;
+        
+        // Deform Y coordinate by ECG signal value (floating above floor mesh)
+        const waveH = signal[sigIdx] * 65; // Amplify signal height
+        const y = gridY - 35 - waveH;
+        const x = -120 + (i / waveLength) * 240; // Center wave width
 
-      for (let i = 0; i < visiblePts; i++) {
-        const idx = (startIdx + i) % totalPts;
-        const x = (i / (visiblePts - 1)) * W;
-        const y = padding + drawH - ((signal[idx] - sigMin) / sigRange) * drawH;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+        const pt = project(x, y, z);
+        if (pt) {
+          if (firstPt) {
+            ctx.moveTo(pt.x, pt.y);
+            firstPt = false;
+          } else {
+            ctx.lineTo(pt.x, pt.y);
+          }
+        }
       }
-      ctx.stroke();
 
-      offsetRef.current += 2;
+      // Create glowing neon gradient for 3D path
+      const grad = ctx.createLinearGradient(0, 0, W, 0);
+      grad.addColorStop(0, 'rgba(99, 102, 241, 0.05)');
+      grad.addColorStop(0.3, 'rgba(99, 102, 241, 0.85)');
+      grad.addColorStop(0.7, 'rgba(139, 92, 246, 0.85)');
+      grad.addColorStop(1, 'rgba(99, 102, 241, 0.05)');
+      
+      ctx.strokeStyle = grad;
+      ctx.stroke();
+      
+      // Reset shadows for next frame draw cycles
+      ctx.shadowBlur = 0;
+
+      offsetRef.current += 1.2;
       frameRef.current = requestAnimationFrame(draw);
     }
 
@@ -78,7 +175,7 @@ function HeroECGCanvas() {
   return (
     <canvas
       ref={canvasRef}
-      className="w-full h-full opacity-60"
+      className="w-full h-full opacity-70"
     />
   );
 }
@@ -131,9 +228,7 @@ export default function LandingPage() {
       {/* ── Top bar ─────────────────────────────────────────── */}
       <header className="h-16 flex items-center justify-between px-6 lg:px-12 border-b border-surface-100 dark:border-surface-800 sticky top-0 z-10 glassmorphism">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-xl bg-brand-gradient flex items-center justify-center">
-            <Heart size={16} className="text-white" fill="white" />
-          </div>
+          <img src="/logo.jpg" className="w-8 h-8 rounded-xl object-cover border border-surface-150 dark:border-surface-800" alt="CardioAI Logo" />
           <span className="text-sm font-bold text-surface-900 dark:text-surface-100">CardioAI</span>
         </div>
         <div className="flex items-center gap-3">
@@ -145,32 +240,33 @@ export default function LandingPage() {
       </header>
 
       {/* ── Hero ───────────────────────────────────────────── */}
-      <section className="relative min-h-[88vh] flex flex-col items-center justify-center text-center px-6 overflow-hidden">
-        {/* Background glow */}
-        <div className="absolute inset-0 bg-hero-glow pointer-events-none" />
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-indigo-100 dark:bg-indigo-900/20 rounded-full blur-3xl opacity-40 pointer-events-none" />
-        <div className="absolute top-1/3 right-1/4 w-64 h-64 bg-violet-100 dark:bg-violet-900/20 rounded-full blur-3xl opacity-30 pointer-events-none" />
-
+      <section className="relative min-h-[90vh] flex flex-col items-center justify-center text-center px-6 overflow-hidden bg-surface-950 text-white">
+        {/* Background glow and grid overlay */}
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(99,102,241,0.15),transparent_60%)] pointer-events-none" />
+        <div className="absolute inset-0 bg-grid-pattern opacity-10 pointer-events-none" />
+        
         {/* ECG canvas background */}
-        <div className="absolute bottom-0 left-0 right-0 h-40 pointer-events-none">
-          <HeroECGCanvas />
+        <div className="absolute bottom-0 left-0 right-0 h-[450px] pointer-events-none z-0">
+          <Hero3DCanvas />
         </div>
 
-        <div className="relative z-10 max-w-4xl mx-auto animate-fade-in">
-          {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-100 dark:border-indigo-800/50 text-indigo-600 dark:text-indigo-400 text-xs font-semibold mb-8">
-            <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
+        <div className="relative z-10 max-w-4xl mx-auto animate-fade-in flex flex-col items-center">
+          {/* Glowing Badge */}
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 text-xs font-semibold mb-8 shadow-[0_0_15px_rgba(99,102,241,0.1)]">
+            <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse" />
             AI-Powered ECG Analysis Platform
           </div>
 
-          <h1 className="text-5xl lg:text-6xl font-bold text-surface-900 dark:text-surface-100 leading-tight mb-6">
+          <h1 className="text-5xl lg:text-7xl font-extrabold text-white leading-tight mb-6 tracking-tight">
             AI-Powered{' '}
-            <span className="text-gradient">ECG Intelligence</span>
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-violet-400 to-purple-400 drop-shadow-sm">
+              ECG Intelligence
+            </span>
           </h1>
 
-          <p className="text-lg lg:text-xl text-surface-500 dark:text-surface-400 max-w-2xl mx-auto mb-10 leading-relaxed">
-            Analyze cardiac signals, identify potential arrhythmias, and accelerate ECG review
-            with deep-learning-powered signal analysis.
+          <p className="text-base lg:text-lg text-surface-400 max-w-2xl mx-auto mb-10 leading-relaxed">
+            Analyze cardiac signals, identify potential arrhythmias, and accelerate clinical ECG review
+            with deep-learning-powered signal classification.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -179,6 +275,7 @@ export default function LandingPage() {
               size="lg"
               onClick={() => navigate('/ecg-analysis')}
               icon={<Activity size={18} />}
+              className="shadow-[0_0_20px_rgba(99,102,241,0.35)] hover:shadow-[0_0_30px_rgba(99,102,241,0.55)] transition-all duration-300"
             >
               Analyze ECG
             </Button>
@@ -187,22 +284,23 @@ export default function LandingPage() {
               size="lg"
               onClick={() => navigate('/dashboard')}
               iconRight={<ChevronRight size={18} />}
+              className="border-surface-700 text-surface-200 hover:bg-surface-800"
             >
               Explore Platform
             </Button>
           </div>
 
           {/* Stats */}
-          <div className="flex items-center justify-center gap-8 mt-14 flex-wrap">
+          <div className="flex items-center justify-center gap-8 mt-16 flex-wrap bg-surface-900/60 backdrop-blur-md px-8 py-4 rounded-2xl border border-surface-800/80">
             {[
               { value: '48', label: 'MIT-BIH Records' },
               { value: '6',  label: 'Arrhythmia Classes' },
               { value: '95%+', label: 'Model Accuracy' },
               { value: 'CNN+LSTM', label: 'Architecture' },
             ].map(({ value, label }) => (
-              <div key={label} className="flex flex-col items-center">
-                <span className="text-2xl font-bold text-gradient">{value}</span>
-                <span className="text-xs text-surface-400 mt-0.5">{label}</span>
+              <div key={label} className="flex flex-col items-center px-4">
+                <span className="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-violet-400">{value}</span>
+                <span className="text-[10px] text-surface-400 font-bold uppercase tracking-wider mt-0.5">{label}</span>
               </div>
             ))}
           </div>
@@ -222,14 +320,14 @@ export default function LandingPage() {
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {FEATURES.map(({ icon, title, desc, color }) => (
-            <div key={title} className="card p-6 flex gap-4 hover:shadow-card-hover group cursor-default">
+            <div key={title} className="card p-6 flex gap-4 hover:shadow-card-hover group cursor-default border border-surface-100 dark:border-surface-800/60">
               <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
                 style={{ background: `${color}18`, color }}
               >
                 {icon}
               </div>
               <div>
-                <h3 className="font-semibold text-surface-900 dark:text-surface-100 mb-1">{title}</h3>
+                <h3 className="font-semibold text-surface-900 dark:text-surface-100 group-hover:text-indigo-500 transition-colors mb-1">{title}</h3>
                 <p className="text-sm text-surface-500 leading-relaxed">{desc}</p>
               </div>
             </div>
@@ -238,7 +336,7 @@ export default function LandingPage() {
       </section>
 
       {/* ── Pipeline ─────────────────────────────────────────── */}
-      <section className="py-20 px-6 bg-surface-50 dark:bg-surface-900/50">
+      <section className="py-20 px-6 bg-surface-50 dark:bg-surface-900/40 border-y border-surface-100 dark:border-surface-900">
         <div className="max-w-4xl mx-auto">
           <div className="text-center mb-12">
             <p className="card-label mb-2">How It Works</p>
@@ -257,7 +355,7 @@ export default function LandingPage() {
                   <p className="text-xs text-surface-400 mt-1">{desc}</p>
                 </div>
                 {i < PIPELINE.length - 1 && (
-                  <div className="hidden lg:flex items-center text-surface-300 dark:text-surface-700 px-1">
+                  <div className="hidden lg:flex items-center text-surface-300 dark:text-surface-800 px-1">
                     <ArrowRight size={18} />
                   </div>
                 )}

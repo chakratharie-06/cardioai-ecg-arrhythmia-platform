@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useDropzone } from 'react-dropzone';
 import {
   Upload, FileText, X, CheckCircle2, AlertCircle,
@@ -29,6 +29,10 @@ const STEP_ORDER: UploadStatus[] = [
 
 export default function ECGAnalysisPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const patientId = location.state?.patientId || new URLSearchParams(location.search).get('patient_id') || undefined;
+  const patientLabel = location.state?.patientLabel || new URLSearchParams(location.search).get('patient_label') || undefined;
+
   const [file, setFile] = useState<File | null>(null);
   const [record, setRecord] = useState<ECGRecord | null>(null);
   const [result, setResult] = useState<AnalysisResult | null>(null);
@@ -72,12 +76,14 @@ export default function ECGAnalysisPage() {
     setError('');
 
     try {
+      let uploadedRecord: ECGRecord | null = null;
       // Step through stages with visual feedback
       for (const step of STEP_ORDER.slice(0, -1)) {
         setStatus(step);
         if (step === 'uploading') {
-          const rec = await ecgApi.upload(file);
+          const rec = await ecgApi.upload(file, patientId);
           setRecord(rec);
+          uploadedRecord = rec;
         } else {
           // Simulate intermediate steps (real processing happens server-side)
           await new Promise((r) => setTimeout(r, 600));
@@ -85,8 +91,9 @@ export default function ECGAnalysisPage() {
       }
 
       // Get analysis result (the last real call)
-      if (record) {
-        const resp = await ecgApi.analyze(record.id);
+      const targetRecord = uploadedRecord || record;
+      if (targetRecord) {
+        const resp = await ecgApi.analyze(targetRecord.id, patientId);
         if (resp.result) setResult(resp.result);
       }
       setStatus('complete');
@@ -106,12 +113,20 @@ export default function ECGAnalysisPage() {
   return (
     <div className="flex flex-col gap-6 animate-fade-in">
       {/* Page header */}
-      <div>
-        <p className="card-label mb-1">ECG Analysis</p>
-        <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100">Upload & Analyze ECG</h1>
-        <p className="text-sm text-surface-500 mt-1">
-          Upload an ECG file to receive an AI-powered arrhythmia classification.
-        </p>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <p className="card-label mb-1">ECG Analysis</p>
+          <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100">Upload & Analyze ECG</h1>
+          <p className="text-sm text-surface-500 mt-1">
+            Upload an ECG file to receive an AI-powered arrhythmia classification.
+          </p>
+        </div>
+        {patientLabel && (
+          <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 text-xs border border-indigo-100 dark:border-indigo-900/30 font-semibold self-start md:self-center">
+            <Info size={14} className="text-indigo-500" />
+            <span>Active Link: <strong className="font-bold text-indigo-600 dark:text-indigo-400">{patientLabel}</strong></span>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

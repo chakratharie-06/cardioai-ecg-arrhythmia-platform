@@ -35,7 +35,16 @@ class AnalyticsSummaryResponse(BaseModel):
     class_distribution: Dict[str, int]
     monthly_trends: List[MonthlyTrend]
 
+@router.get("/health", summary="Health check")
+async def health_check():
+    from app.ml.inference import model_manager
+    return {
+        "status": "ok",
+        "model_loaded": model_manager.model is not None or model_manager.use_fallback
+    }
+
 @router.get("/model-info", response_model=ModelInfoResponse)
+@router.get("/model/info", response_model=ModelInfoResponse)
 async def get_model_info(current_user: User = Depends(get_current_user)):
     return {
         "name": "CardioAI CNN-LSTM Ensemble",
@@ -47,6 +56,7 @@ async def get_model_info(current_user: User = Depends(get_current_user)):
     }
 
 @router.get("/analytics", response_model=AnalyticsSummaryResponse)
+@router.get("/analytics/summary", response_model=AnalyticsSummaryResponse)
 async def get_analytics_summary(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     total_patients = db.query(Patient).count()
     total_analyses = db.query(AnalysisResult).count()
