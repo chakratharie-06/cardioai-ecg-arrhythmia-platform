@@ -67,27 +67,22 @@ The primary objective is to make ECG signal analysis more accessible, interactiv
 ## 🖥️ Application Screenshots
 
 ### Dashboard
-
-
+![CardioAI Dashboard](docs/images/dashboard.png)
 
 ### ECG Signal Analysis
-
-
+![ECG Analysis](docs/images/ecg-analysis.png)
 
 ### AI Prediction Results
-
-
+![Prediction Results](docs/images/prediction-results.png)
 
 ### Digital Caliper
+![Digital Caliper](docs/images/digital-caliper.png)
 
-
-
-### ECG Records
-
-
+### Patient Records
+![Patient Records](docs/images/ecg-records.png)
 
 ### PDF Report
-
+![PDF Report](docs/images/pdf-report.png)
 
 
 ## 🧠 Deep Learning Architecture
