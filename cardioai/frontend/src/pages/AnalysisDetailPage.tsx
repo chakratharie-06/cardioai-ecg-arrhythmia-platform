@@ -7,10 +7,10 @@ import {
   AIAnalysisCard, SignalCharacteristicsCard,
   ArrhythmiaClassificationCard, AISummaryCard,
 } from '@/components/analysis/AnalysisCards';
-import { analysisApi, reportsApi } from '@/services/api';
+import { analysisApi, ecgApi, reportsApi } from '@/services/api';
 import { mockECGSignalData, MOCK_MODEL_INFO } from '@/services/mockData';
-import type { AnalysisResult } from '@/types';
-import { formatDateTime, formatPercent, getClassColor } from '@/utils';
+import type { AnalysisResult, ECGSignalData } from '@/types';
+import { formatDateTime, formatPercent } from '@/utils';
 
 export default function AnalysisDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -18,14 +18,24 @@ export default function AnalysisDetailPage() {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [reportLoading, setReportLoading] = useState(false);
-  const [ecgData] = useState(() => ({
-    raw:      mockECGSignalData(72, 10),
-    filtered: mockECGSignalData(72, 10),
-  }));
+  const [signalData, setSignalData] = useState<ECGSignalData>(() => mockECGSignalData(72, 10));
 
   useEffect(() => {
     if (!id) return;
-    analysisApi.getById(id).then(setResult).finally(() => setIsLoading(false));
+    analysisApi
+      .getById(id)
+      .then(async (res) => {
+        setResult(res);
+        if (res.ecg_record_id) {
+          try {
+            const sig = await ecgApi.getSignalData(res.ecg_record_id);
+            if (sig?.signal?.length) setSignalData(sig);
+          } catch {
+            // Keep synthetic fallback if original signal file is absent
+          }
+        }
+      })
+      .finally(() => setIsLoading(false));
   }, [id]);
 
   const handleDownloadReport = async () => {
@@ -103,8 +113,8 @@ export default function AnalysisDetailPage() {
 
       {/* ECG Waveform */}
       <ECGWaveformCard
-        rawSignal={ecgData.raw}
-        filteredSignal={ecgData.filtered}
+        rawSignal={signalData}
+        filteredSignal={signalData}
         heartRate={result.signal_characteristics.heart_rate_bpm}
         samplingRate={result.ecg_record?.sampling_rate ?? 360}
         duration={result.ecg_record?.duration_seconds ?? 30}
@@ -115,8 +125,8 @@ export default function AnalysisDetailPage() {
       <div>
         <p className="section-title">Signal Preprocessing</p>
         <PreprocessingComparison
-          rawSignal={ecgData.raw}
-          filteredSignal={ecgData.filtered}
+          rawSignal={signalData}
+          filteredSignal={signalData}
           steps={result.preprocessing_steps}
         />
       </div>

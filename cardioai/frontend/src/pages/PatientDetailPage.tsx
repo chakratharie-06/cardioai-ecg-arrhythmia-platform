@@ -229,7 +229,7 @@ export default function PatientDetailPage() {
                       if (active && payload && payload.length) {
                         const data = payload[0].payload;
                         return (
-                          <div className="card p-3 shadow-lg border border-surface-150 dark:border-surface-800 text-xs flex flex-col gap-1.5 min-w-[150px] bg-white/95 dark:bg-surface-900/95 backdrop-blur-md">
+                          <div className="card p-3 shadow-lg border border-surface-200 dark:border-surface-800 text-xs flex flex-col gap-1.5 min-w-[150px] bg-white/95 dark:bg-surface-900/95 backdrop-blur-md">
                             <p className="text-surface-400 font-semibold">{data.date}</p>
                             <div className="flex items-center justify-between mt-1">
                               <span className="text-surface-500">Diagnosis:</span>

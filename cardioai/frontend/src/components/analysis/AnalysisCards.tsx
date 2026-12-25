@@ -9,27 +9,31 @@ import { cn, formatPercent, getClassColor, getClassDescription } from '@/utils';
 interface ConfidenceGaugeProps {
   confidence: number;  // 0–1
   size?: number;
+  showLabel?: boolean;
   className?: string;
 }
 
-export function ConfidenceGauge({ confidence, size = 140, className }: ConfidenceGaugeProps) {
-  const pct = confidence * 100;
+export function ConfidenceGauge({ confidence, size = 140, showLabel = true, className }: ConfidenceGaugeProps) {
+  const clamped = Math.max(0, Math.min(1, confidence));
+  const pct = clamped * 100;
   // SVG arc calculation
   const r = 52;
   const cx = 70;
   const cy = 70;
   const circumference = 2 * Math.PI * r;
-  const dashOffset = circumference * (1 - confidence);
+  const dashOffset = circumference * (1 - clamped);
 
-  const color = confidence >= 0.9
+  const color = clamped >= 0.9
     ? '#10b981'
-    : confidence >= 0.75
+    : clamped >= 0.75
     ? '#f59e0b'
     : '#ef4444';
 
+  const valueFontSize = Math.max(12, Math.round(size * 0.2));
+
   return (
-    <div className={cn('flex flex-col items-center gap-2', className)}>
-      <div className="relative" style={{ width: size, height: size }}>
+    <div className={cn('flex flex-col items-center gap-1.5', className)}>
+      <div className="relative flex-shrink-0" style={{ width: size, height: size }}>
         <svg width={size} height={size} viewBox="0 0 140 140" className="-rotate-90">
           {/* Background ring */}
           <circle
@@ -37,14 +41,14 @@ export function ConfidenceGauge({ confidence, size = 140, className }: Confidenc
             fill="none"
             stroke="currentColor"
             className="text-surface-100 dark:text-surface-800"
-            strokeWidth={10}
+            strokeWidth={size < 90 ? 12 : 10}
           />
           {/* Progress ring */}
           <circle
             cx={cx} cy={cy} r={r}
             fill="none"
             stroke={color}
-            strokeWidth={10}
+            strokeWidth={size < 90 ? 12 : 10}
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={dashOffset}
@@ -53,12 +57,15 @@ export function ConfidenceGauge({ confidence, size = 140, className }: Confidenc
         </svg>
         {/* Center text */}
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-2xl font-bold" style={{ color }}>
+          <span
+            className="font-bold tabular-nums leading-none"
+            style={{ color, fontSize: `${valueFontSize}px` }}
+          >
             {pct.toFixed(1)}%
           </span>
         </div>
       </div>
-      <p className="text-xs font-medium text-surface-500">Model Confidence</p>
+      {showLabel && <p className="text-xs font-medium text-surface-500">Model Confidence</p>}
     </div>
   );
 }

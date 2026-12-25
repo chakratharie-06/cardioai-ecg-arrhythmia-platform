@@ -1,7 +1,8 @@
 """Application configuration — reads from .env"""
 
 from pydantic_settings import BaseSettings
-from typing import List
+from pydantic import field_validator
+from typing import List, Union
 import json
 
 
@@ -20,7 +21,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./cardioai.db"
 
     # ML — keras model (relative to the backend/ directory)
-    keras_model_path: str = "../../ECG_Arrhythmia/ECG-Arrythmia-Detection/models/ecg_cnn_model.keras"
+    keras_model_path: str = "app/ml/ecg_cnn_model.keras"
     # Legacy paths (kept for reference)
     model_path: str = "../ml/models/cardioai_cnn_lstm.pt"
     model_config_path: str = "../ml/models/model_config.json"
@@ -34,6 +35,20 @@ class Settings(BaseSettings):
     # CORS
     cors_origins: List[str] = ["http://localhost:5173", "http://localhost:3000"]
 
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, v: Union[str, List[str]]) -> List[str]:
+        if isinstance(v, str):
+            # Handle JSON array string
+            if v.strip().startswith("[") and v.strip().endswith("]"):
+                try:
+                    return json.loads(v)
+                except Exception:
+                    pass
+            # Handle comma-separated list or single plain URL string
+            return [origin.strip() for origin in v.split(",") if origin.strip()]
+        return v
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
@@ -41,3 +56,4 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+

@@ -10,7 +10,7 @@ import { ECGWaveformCard, PreprocessingComparison } from '@/components/ecg/ECGVi
 import { AIAnalysisCard, SignalCharacteristicsCard, ArrhythmiaClassificationCard } from '@/components/analysis/AnalysisCards';
 import { ecgApi } from '@/services/api';
 import { mockECGSignalData } from '@/services/mockData';
-import type { ECGRecord, AnalysisResult, UploadStatus } from '@/types';
+import type { ECGRecord, AnalysisResult, UploadStatus, ECGSignalData } from '@/types';
 import { formatBytes, formatDuration } from '@/utils';
 import { cn } from '@/utils';
 
@@ -38,7 +38,7 @@ export default function ECGAnalysisPage() {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [status, setStatus] = useState<UploadStatus>('idle');
   const [error, setError] = useState('');
-  const [ecgData] = useState(() => ({
+  const [ecgData, setEcgData] = useState<{ raw: ECGSignalData; filtered: ECGSignalData }>(() => ({
     raw:      mockECGSignalData(72, 8),
     filtered: mockECGSignalData(72, 8),
   }));
@@ -84,6 +84,14 @@ export default function ECGAnalysisPage() {
           const rec = await ecgApi.upload(file, patientId);
           setRecord(rec);
           uploadedRecord = rec;
+          try {
+            const sig = await ecgApi.getSignalData(rec.id);
+            if (sig?.signal?.length) {
+              setEcgData({ raw: sig, filtered: sig });
+            }
+          } catch {
+            // Keep preview waveform if signal extraction fails
+          }
         } else {
           // Simulate intermediate steps (real processing happens server-side)
           await new Promise((r) => setTimeout(r, 600));
@@ -230,7 +238,7 @@ export default function ECGAnalysisPage() {
                 { n: '1', t: 'Upload ECG', d: 'WFDB, CSV, or MAT format' },
                 { n: '2', t: 'Signal Preprocessing', d: 'Bandpass filter, baseline removal' },
                 { n: '3', t: 'Beat Segmentation', d: '234-sample R-peak-centered windows' },
-                { n: '4', t: 'CNN + LSTM Inference', d: 'PyTorch model prediction' },
+                { n: '4', t: 'CNN + LSTM Inference', d: 'Deep-learning rhythm classification' },
                 { n: '5', t: 'Results', d: 'Class, confidence, risk level' },
               ].map(({ n, t, d }) => (
                 <div key={n} className="flex items-start gap-3">

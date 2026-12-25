@@ -1,22 +1,12 @@
 import React from 'react';
-import { User, Shield, Bell, Palette, Cpu, Database, Sun, Moon } from 'lucide-react';
-import { Card, CardHeader, Button, Badge } from '@/components/ui';
+import { User, Cpu, Database } from 'lucide-react';
+import { Card, CardHeader, Badge } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
-import { useTheme } from '@/hooks/useTheme';
 import { MOCK_MODEL_INFO } from '@/services/mockData';
 import { formatPercent } from '@/utils';
 
 export default function SettingsPage() {
   const { user } = useAuth();
-  const { isDark, toggle } = useTheme();
-
-  const sections = [
-    { icon: <User size={16} />,    label: 'Profile' },
-    { icon: <Shield size={16} />,  label: 'Security' },
-    { icon: <Bell size={16} />,    label: 'Notifications' },
-    { icon: <Palette size={16} />, label: 'Appearance' },
-    { icon: <Cpu size={16} />,     label: 'Model' },
-  ];
 
   return (
     <div className="flex flex-col gap-6 animate-fade-in max-w-3xl">
@@ -33,32 +23,12 @@ export default function SettingsPage() {
             {user?.full_name?.[0] ?? 'D'}
           </div>
           <div>
-            <p className="font-semibold text-surface-800 dark:text-surface-200">{user?.full_name ?? 'Demo User'}</p>
-            <p className="text-sm text-surface-400">{user?.email ?? 'demo@cardioai.dev'}</p>
-            <Badge variant="info" className="mt-1">{user?.role ?? 'clinician'}</Badge>
-          </div>
-        </div>
-      </Card>
-
-      {/* Appearance */}
-      <Card>
-        <CardHeader label="Appearance" icon={<Palette size={16} />} />
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-surface-800 dark:text-surface-200">
-              {isDark ? 'Dark Mode' : 'Light Mode'}
+            <p className="font-semibold text-surface-800 dark:text-surface-200">{user?.full_name ?? 'CardioAI User'}</p>
+            <p className="text-sm text-surface-400">
+              {user?.role === 'guest' ? 'Guest session' : (user?.email ?? 'Signed-in account')}
             </p>
-            <p className="text-xs text-surface-400 mt-0.5">
-              {isDark ? 'Using dark theme — better for low-light environments.' : 'Using light theme.'}
-            </p>
+            <Badge variant="info" className="mt-1">{user?.role ?? 'member'}</Badge>
           </div>
-          <button
-            onClick={toggle}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl border border-surface-200 dark:border-surface-700 text-sm font-medium text-surface-700 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition-all"
-          >
-            {isDark ? <Sun size={16} /> : <Moon size={16} />}
-            Switch to {isDark ? 'Light' : 'Dark'}
-          </button>
         </div>
       </Card>
 

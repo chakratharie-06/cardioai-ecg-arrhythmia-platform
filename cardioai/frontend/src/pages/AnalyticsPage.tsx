@@ -36,6 +36,16 @@ export default function AnalyticsPage() {
     analyticsApi.getSummary().then(setData).finally(() => setIsLoading(false));
   }, []);
 
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 animate-fade-in">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="card p-5 h-28 skeleton" />
+        ))}
+      </div>
+    );
+  }
+
   if (!data) return null;
 
   return (
@@ -73,7 +83,11 @@ export default function AnalyticsPage() {
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.1)" />
-            <XAxis dataKey="date" tick={{ fontSize: 10 }} tickFormatter={(v) => v.slice(5)} />
+            <XAxis
+              dataKey="date"
+              tick={{ fontSize: 10 }}
+              tickFormatter={(v: string) => (v && v.length > 6 ? v.slice(5) : v)}
+            />
             <YAxis tick={{ fontSize: 10 }} />
             <Tooltip content={<Tooltip2 />} />
             <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />

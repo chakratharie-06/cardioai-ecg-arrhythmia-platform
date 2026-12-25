@@ -20,6 +20,12 @@ async def lifespan(app: FastAPI):
     # Create DB tables on startup
     Base.metadata.create_all(bind=engine)
     logger.info("CardioAI backend started — DB initialized")
+    # Seed baseline demo data if database is fresh
+    try:
+        from app.database.seed import seed_database_if_empty
+        seed_database_if_empty()
+    except Exception as e:
+        logger.warning(f"Could not seed initial data: {e}")
     # Pre-load ML model if available
     try:
         from app.ml.inference import model_manager

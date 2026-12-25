@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: cardioai-backend
+    runtime: python
+    rootDir: cardioai/backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        value: sqlite:///./cardioai.db
+      - key: UPLOAD_DIRECTORY
+        value: ./uploads
+      - key: CORS_ORIGINS
+        sync: false

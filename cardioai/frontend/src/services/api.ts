@@ -39,7 +39,16 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const requestUrl: string = error.config?.url || '';
+    const isAuthRequest =
+      requestUrl.includes('/auth/login') ||
+      requestUrl.includes('/auth/register') ||
+      requestUrl.includes('/auth/guest');
+    const onAuthPage =
+      window.location.pathname === '/login' ||
+      window.location.pathname === '/register';
+
+    if (error.response?.status === 401 && !isAuthRequest && !onAuthPage) {
       localStorage.removeItem('cardioai_token');
       window.location.href = '/login';
     }
@@ -78,12 +87,24 @@ export const authApi = {
     return r.data;
   },
 
+  guest: async (): Promise<AuthTokens> => {
+    if (IS_MOCK) {
+      await mockDelay(400);
+      const token = 'mock_jwt_token_guest_' + Date.now();
+      localStorage.setItem('cardioai_token', token);
+      return { access_token: token, token_type: 'bearer' };
+    }
+    const r = await apiClient.post<AuthTokens>('/auth/guest');
+    localStorage.setItem('cardioai_token', r.data.access_token);
+    return r.data;
+  },
+
   me: async (): Promise<User> => {
     if (IS_MOCK) {
       await mockDelay(200);
       return {
-        id: 'user-001', email: 'demo@cardioai.dev',
-        full_name: 'Dr. Demo User', role: 'clinician',
+        id: 'user-001', email: 'visitor@cardioai.app',
+        full_name: 'Guest Visitor', role: 'guest',
         created_at: '2024-12-01T00:00:00Z',
       };
     }
@@ -442,7 +463,7 @@ export const analyticsApi = {
       total_analyses: total,
       normal_count: normal,
       abnormal_count: abnormal,
-      avg_confidence: 0.96,
+      avg_confidence: typeof data.avg_confidence === 'number' ? data.avg_confidence : 0,
       daily_trend,
       arrhythmia_distribution,
       risk_distribution

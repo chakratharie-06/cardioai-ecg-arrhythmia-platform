@@ -86,7 +86,13 @@ async def get_analyses(
 ):
     total = db.query(AnalysisResult).count()
     offset = (page - 1) * page_size
-    analyses = db.query(AnalysisResult).offset(offset).limit(page_size).all()
+    analyses = (
+        db.query(AnalysisResult)
+        .order_by(AnalysisResult.analyzed_at.desc())
+        .offset(offset)
+        .limit(page_size)
+        .all()
+    )
     
     items = [enrich_analysis(a, db) for a in analyses]
     total_pages = max(1, (total + page_size - 1) // page_size)

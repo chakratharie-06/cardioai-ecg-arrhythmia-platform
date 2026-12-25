@@ -6,6 +6,7 @@ email-validator
 sqlalchemy
 alembic
 python-jose[cryptography]
+bcrypt
 passlib[bcrypt]
 python-multipart
 aiofiles
@@ -24,6 +25,5 @@ reportlab
 # Dev
 pytest
 pytest-asyncio
-httpx
 
 

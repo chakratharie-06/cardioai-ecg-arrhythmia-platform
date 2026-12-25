@@ -1,25 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 
-type Theme = 'light' | 'dark';
+type Theme = 'light';
 
 export function useTheme() {
-  const [theme, setTheme] = useState<Theme>(() => {
-    const stored = localStorage.getItem('cardioai_theme') as Theme | null;
-    if (stored) return stored;
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  });
+  const theme: Theme = 'light';
 
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    localStorage.setItem('cardioai_theme', theme);
-  }, [theme]);
+    root.classList.remove('dark');
+    localStorage.setItem('cardioai_theme', 'light');
+  }, []);
 
-  const toggle = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
+  const toggle = () => {};
 
-  return { theme, toggle, isDark: theme === 'dark' };
+  return { theme, toggle, isDark: false };
 }

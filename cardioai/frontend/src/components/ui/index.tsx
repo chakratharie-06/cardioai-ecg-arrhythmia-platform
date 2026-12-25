@@ -82,8 +82,8 @@ export function Badge({ children, variant = 'muted', className, dot }: BadgeProp
     muted:   'bg-surface-400',
   };
   return (
-    <span className={cn(varMap[variant], className)}>
-      {dot && <span className={cn('w-1.5 h-1.5 rounded-full', dotColorMap[variant])} />}
+    <span className={cn('badge', varMap[variant], className)}>
+      {dot && <span className={cn('w-1.5 h-1.5 rounded-full flex-shrink-0', dotColorMap[variant])} />}
       {children}
     </span>
   );

@@ -17,7 +17,7 @@ export interface User {
   id: string;
   email: string;
   full_name: string;
-  role: 'clinician' | 'researcher' | 'admin';
+  role: 'clinician' | 'researcher' | 'admin' | 'member' | 'guest' | 'student' | string;
   created_at: string;
 }
 
@@ -31,6 +31,7 @@ export interface RegisterRequest {
   email: string;
   password: string;
   full_name: string;
+  role?: string;
 }
 
 // ── Patient ──────────────────────────────────────────────────────

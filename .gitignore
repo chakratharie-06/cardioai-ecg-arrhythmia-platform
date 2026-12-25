@@ -37,10 +37,13 @@ ECG_Arrhythmia/processed_data/
 ECG_Arrhythmia/ECG-Arrythmia-Detection/data/
 ECG_Arrhythmia/ECG-Arrythmia-Detection/models/
 *.keras
+!cardioai/backend/app/ml/ecg_cnn_model.keras
 *.h5
 *.pkl
 *.pt
 *.onnx
+uploads/
+**/uploads/
 
 # OS generated files
 .DS_Store

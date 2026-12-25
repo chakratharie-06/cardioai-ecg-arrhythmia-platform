@@ -1,0 +1,54 @@
+services:
+  backend:
+    build:
+      context: ./cardioai/backend
+      dockerfile: Dockerfile
+    container_name: cardioai-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./cardioai.db
+      - CORS_ORIGINS=["http://localhost:5173"]
+      - SECRET_KEY=your-secret-key-change-this-in-production
+    volumes:
+      - ./cardioai/backend:/app
+      - backend_db:/app/db
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    networks:
+      - cardioai-network
+
+  frontend:
+    build:
+      context: ./cardioai/frontend
+      dockerfile: Dockerfile
+    container_name: cardioai-frontend
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8000
+    volumes:
+      - ./cardioai/frontend/src:/app/src
+    networks:
+      - cardioai-network
+    depends_on:
+      - backend
+
+  ml-service:
+    build:
+      context: ./ECG_Arrhythmia/ECG-Arrythmia-Detection
+      dockerfile: Dockerfile
+    container_name: cardioai-ml
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./ECG_Arrhythmia/ECG-Arrythmia-Detection:/app
+      - ./test_samples:/app/test_samples
+    networks:
+      - cardioai-network
+
+networks:
+  cardioai-network:
+    driver: bridge
+
+volumes:
+  backend_db:

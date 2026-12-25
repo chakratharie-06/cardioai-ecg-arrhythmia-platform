@@ -1,281 +1,276 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Heart, Activity, Shield, Zap, ArrowRight, ChevronRight, Brain, Database, Cpu } from 'lucide-react';
-import { Button } from '@/components/ui';
-import { generateMockECGData } from '@/utils';
+import {
+  Heart, Activity, Shield, Zap, ArrowRight, ChevronRight,
+  Brain, Database, Cpu, FileText, Ruler, Users, BarChart2, CheckCircle2,
+} from 'lucide-react';
+import { Button, Badge } from '@/components/ui';
+import { ScrollReveal, CountUp } from '@/components/ui/Motion';
+import { LiveECGMonitor } from '@/components/ecg/LiveECGMonitor';
+import { useAuth } from '@/context/AuthContext';
 
-// ── Animated 3D ECG Hero Mesh Canvas ───────────────────────────
-
-function Hero3DCanvas() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const frameRef = useRef<number>(0);
-  const offsetRef = useRef(0);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    // Generate mock signal data
-    const { signal } = generateMockECGData(20, 360, 72, false);
-
-    function draw() {
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-
-      const dpr = window.devicePixelRatio || 1;
-      const W = canvas.clientWidth;
-      const H = canvas.clientHeight;
-      canvas.width  = W * dpr;
-      canvas.height = H * dpr;
-      ctx.scale(dpr, dpr);
-
-      ctx.clearRect(0, 0, W, H);
-
-      // 3D perspective setup
-      const fov = 350;
-      const centerX = W / 2;
-      const centerY = H / 2 + 10;
-      
-      const pitch = 0.45; // angle to tilt the grid down (X rotation)
-      const yaw = -0.3;  // angle to rotate the grid slightly (Y rotation)
-
-      // Project 3D coordinates (x, y, z) to 2D screen coordinates
-      function project(x: number, y: number, z: number) {
-        // Rotate around Y-axis (yaw)
-        const cosY = Math.cos(yaw);
-        const sinY = Math.sin(yaw);
-        const x1 = x * cosY - z * sinY;
-        const z1 = x * sinY + z * cosY;
-
-        // Rotate around X-axis (pitch)
-        const cosX = Math.cos(pitch);
-        const sinX = Math.sin(pitch);
-        const y2 = y * cosX - z1 * sinX;
-        const z2 = y * sinX + z1 * cosX;
-
-        // Translate depth so it is in front of the camera
-        const depth = z2 + 250;
-        if (depth <= 0) return null;
-
-        const scale = fov / depth;
-        return {
-          x: centerX + x1 * scale,
-          y: centerY + y2 * scale,
-          depth: depth
-        };
-      }
-
-      // Draw 3D Grid on the floor
-      const gridW = 550;
-      const gridD = 650;
-      const gridY = 30; // Floor height
-      const zOffset = (offsetRef.current * 2) % 40;
-
-      ctx.lineWidth = 1;
-      
-      // Draw grid lines along depth (Z)
-      for (let x = -gridW / 2; x <= gridW / 2; x += 40) {
-        ctx.beginPath();
-        let first = true;
-        for (let z = 0; z <= gridD; z += 10) {
-          const pt = project(x, gridY, z);
-          if (pt) {
-            // Fade out as depth increases (depth fog effect)
-            const alpha = Math.max(0, 1 - z / gridD) * 0.12;
-            ctx.strokeStyle = `rgba(99, 102, 241, ${alpha})`;
-            if (first) {
-              ctx.moveTo(pt.x, pt.y);
-              first = false;
-            } else {
-              ctx.lineTo(pt.x, pt.y);
-            }
-          }
-        }
-        ctx.stroke();
-      }
-
-      // Draw grid lines across width (X)
-      for (let z = -zOffset; z <= gridD; z += 40) {
-        if (z < 0) continue;
-        ctx.beginPath();
-        let first = true;
-        for (let x = -gridW / 2; x <= gridW / 2; x += 10) {
-          const pt = project(x, gridY, z);
-          if (pt) {
-            const alpha = Math.max(0, 1 - z / gridD) * 0.12;
-            ctx.strokeStyle = `rgba(99, 102, 241, ${alpha})`;
-            if (first) {
-              ctx.moveTo(pt.x, pt.y);
-              first = false;
-            } else {
-              ctx.lineTo(pt.x, pt.y);
-            }
-          }
-        }
-        ctx.stroke();
-      }
-
-      // Draw the floating glowing ECG wave in 3D space
-      const waveLength = 280;
-      const scrollIndex = Math.floor(offsetRef.current) % signal.length;
-      
-      ctx.beginPath();
-      ctx.lineWidth = 3;
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      
-      // Neon glow effect
-      ctx.shadowColor = '#6366f1';
-      ctx.shadowBlur = 10;
-
-      let firstPt = true;
-      for (let i = 0; i < waveLength; i += 2) {
-        // Map line to Z depth
-        const z = (i / waveLength) * gridD;
-        const sigIdx = (scrollIndex + i) % signal.length;
-        
-        // Deform Y coordinate by ECG signal value (floating above floor mesh)
-        const waveH = signal[sigIdx] * 65; // Amplify signal height
-        const y = gridY - 35 - waveH;
-        const x = -120 + (i / waveLength) * 240; // Center wave width
-
-        const pt = project(x, y, z);
-        if (pt) {
-          if (firstPt) {
-            ctx.moveTo(pt.x, pt.y);
-            firstPt = false;
-          } else {
-            ctx.lineTo(pt.x, pt.y);
-          }
-        }
-      }
-
-      // Create glowing neon gradient for 3D path
-      const grad = ctx.createLinearGradient(0, 0, W, 0);
-      grad.addColorStop(0, 'rgba(99, 102, 241, 0.05)');
-      grad.addColorStop(0.3, 'rgba(99, 102, 241, 0.85)');
-      grad.addColorStop(0.7, 'rgba(139, 92, 246, 0.85)');
-      grad.addColorStop(1, 'rgba(99, 102, 241, 0.05)');
-      
-      ctx.strokeStyle = grad;
-      ctx.stroke();
-      
-      // Reset shadows for next frame draw cycles
-      ctx.shadowBlur = 0;
-
-      offsetRef.current += 1.2;
-      frameRef.current = requestAnimationFrame(draw);
-    }
-
-    frameRef.current = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(frameRef.current);
-  }, []);
-
-  return (
-    <canvas
-      ref={canvasRef}
-      className="w-full h-full opacity-70"
-    />
-  );
-}
-
-// ── Landing Page ───────────────────────────────────────────────
+// ── Landing Page Data ──────────────────────────────────────────
 
 const FEATURES = [
   {
-    icon: <Brain size={24} />,
-    title: 'Deep Learning Detection',
-    desc: 'CNN + LSTM architecture trained on MIT-BIH Arrhythmia Database for accurate beat classification.',
+    icon: <Brain size={22} />,
+    title: 'Multi-Beat Deep Learning',
+    desc: 'Evaluates up to 30 R-peak-centered 360-sample heartbeat windows per recording using a Keras CNN model trained on MIT-BIH data.',
     color: '#6366f1',
   },
   {
-    icon: <Activity size={24} />,
-    title: 'Real-time Signal Analysis',
-    desc: 'Advanced ECG preprocessing: bandpass filtering, baseline removal, beat segmentation.',
+    icon: <Activity size={22} />,
+    title: 'Clinical Signal Conditioning',
+    desc: 'Applies a 0.5 Hz highpass filter for baseline wander removal, 40 Hz lowpass powerline denoising, and Z-score normalization.',
     color: '#8b5cf6',
   },
   {
-    icon: <Shield size={24} />,
-    title: 'Clinical Decision Support',
-    desc: 'AI-assisted, not AI-replacing. Every prediction includes confidence scores and risk assessment.',
+    icon: <Ruler size={22} />,
+    title: 'Interactive Digital Calipers',
+    desc: 'Zoom, pan, and click-and-drag directly across the 60fps Lead II canvas to verify PR, QRS, and QT intervals (ms) and amplitudes (mV).',
+    color: '#0ea5e9',
+  },
+  {
+    icon: <FileText size={22} />,
+    title: 'Automated PDF Reports',
+    desc: 'Generates formatted A4 clinical reports with signal characteristics, class probability breakdowns, AI indication, and patient metadata.',
     color: '#10b981',
   },
   {
-    icon: <Zap size={24} />,
-    title: 'Instant Classification',
-    desc: 'Classifies 6 arrhythmia types: Normal, LBBB, RBBB, APC, PVC, Fusion — with probability distributions.',
+    icon: <Users size={22} />,
+    title: 'Patient & Record Tracking',
+    desc: 'Link ECG uploads to patient profiles, review longitudinal cardiac trends, and filter historical analyses by rhythm or risk level.',
     color: '#f59e0b',
+  },
+  {
+    icon: <BarChart2 size={22} />,
+    title: 'Research Analytics & Metrics',
+    desc: 'Track normal vs. abnormal detection rates, rhythm distributions, average model confidence, and estimated HR, RR, and QTc intervals.',
+    color: '#ec4899',
+  },
+];
+
+const RHYTHM_CLASSES = [
+  {
+    code: 'Normal',
+    name: 'Normal Sinus Rhythm',
+    risk: 'low' as const,
+    riskLabel: 'Low Risk',
+    color: '#10b981',
+    desc: 'Regular sinus cadence with consistent P-wave morphology and expected PR, QRS, and QT intervals.',
+  },
+  {
+    code: 'APC',
+    name: 'Atrial Premature Complex',
+    risk: 'low' as const,
+    riskLabel: 'Low Risk',
+    color: '#f59e0b',
+    desc: 'Early atrial depolarization marked by a premature, morphologically distinct P-wave.',
+  },
+  {
+    code: 'PVC',
+    name: 'Premature Ventricular Contraction',
+    risk: 'moderate' as const,
+    riskLabel: 'Moderate',
+    color: '#ef4444',
+    desc: 'Premature, widened QRS complex originating in the ventricles without a preceding sinus P-wave.',
+  },
+  {
+    code: 'LBBB',
+    name: 'Left Bundle Branch Block',
+    risk: 'moderate' as const,
+    riskLabel: 'Moderate',
+    color: '#3b82f6',
+    desc: 'Delayed left ventricular activation producing a broadened QRS complex and altered repolarization.',
+  },
+  {
+    code: 'RBBB',
+    name: 'Right Bundle Branch Block',
+    risk: 'moderate' as const,
+    riskLabel: 'Moderate',
+    color: '#6366f1',
+    desc: 'Delayed right ventricular conduction characterized by wide QRS morphology and terminal R-prime waves.',
+  },
+  {
+    code: 'Fusion',
+    name: 'Fusion Beat',
+    risk: 'high' as const,
+    riskLabel: 'High Risk',
+    color: '#ec4899',
+    desc: 'Hybrid beat resulting from simultaneous supraventricular and ventricular activation of the myocardium.',
   },
 ];
 
 const PIPELINE = [
-  { icon: <Database size={18} />, label: 'ECG Data',              desc: 'WFDB · CSV · MAT' },
-  { icon: <Activity size={18} />, label: 'Signal Preprocessing',  desc: 'Filter · Normalize · Segment' },
-  { icon: <Zap size={18} />,      label: 'Beat Segmentation',      desc: '234-sample windows' },
-  { icon: <Cpu size={18} />,      label: 'CNN + LSTM Model',       desc: 'PyTorch inference' },
-  { icon: <Brain size={18} />,    label: 'Arrhythmia Class',       desc: '6-class prediction' },
-  { icon: <Shield size={18} />,   label: 'Clinical Review',        desc: 'Confidence + risk' },
+  { icon: <Database size={18} />, label: 'ECG Upload',          desc: 'CSV · WFDB · MAT' },
+  { icon: <Activity size={18} />, label: 'Bandpass Filter',     desc: '0.5–40 Hz + Z-score' },
+  { icon: <Zap size={18} />,      label: 'R-Peak Finder',       desc: '360-sample windows' },
+  { icon: <Cpu size={18} />,      label: 'CNN Inference',       desc: 'Up to 30 beats/scan' },
+  { icon: <Brain size={18} />,    label: 'Risk Stratification', desc: 'Probabilities + HR/QTc' },
+  { icon: <Shield size={18} />,   label: 'Clinical Report',     desc: 'PDF + Caliper review' },
 ];
 
-const TECHS = ['PyTorch', 'MIT-BIH', 'FastAPI', 'React', 'PostgreSQL', 'Python', 'Recharts'];
+const AUDIENCE = [
+  {
+    title: 'Clinicians & Screening Teams',
+    desc: 'Triage incoming Lead II recordings quickly with confidence scores, risk flags, and ready-to-share clinical PDF summaries.',
+  },
+  {
+    title: 'Biomedical Researchers',
+    desc: 'Upload MIT-BIH-formatted CSV strips, inspect filtered vs. raw waveforms, and track aggregate rhythm distributions.',
+  },
+  {
+    title: 'Medical & Engineering Students',
+    desc: 'Measure real P-QRS-T intervals using interactive calipers and compare automated AI predictions against beat morphology.',
+  },
+];
+
+const TECHS = [
+  'TensorFlow / Keras',
+  'SciPy Signal',
+  'MIT-BIH (PhysioNet)',
+  'FastAPI',
+  'React + TypeScript',
+  'SQLAlchemy',
+  'ReportLab PDF',
+  'Recharts',
+];
 
 export default function LandingPage() {
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const [scrolled, setScrolled] = useState(false);
+  const [activeStage, setActiveStage] = useState(0);
+  const [pipelinePaused, setPipelinePaused] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (pipelinePaused) return;
+    const timer = setInterval(() => {
+      setActiveStage((prev) => (prev + 1) % PIPELINE.length);
+    }, 1800);
+    return () => clearInterval(timer);
+  }, [pipelinePaused]);
 
   return (
-    <div className="min-h-screen bg-white dark:bg-surface-950 overflow-x-hidden">
+    <div className="min-h-screen bg-white text-slate-900 overflow-x-hidden">
       {/* ── Top bar ─────────────────────────────────────────── */}
-      <header className="h-16 flex items-center justify-between px-6 lg:px-12 border-b border-surface-100 dark:border-surface-800 sticky top-0 z-10 glassmorphism">
+      <header
+        className={`h-16 flex items-center justify-between px-6 lg:px-12 border-b sticky top-0 z-20 transition-all duration-300 ${
+          scrolled
+            ? 'bg-white/95 backdrop-blur-md border-slate-200/80 shadow-sm'
+            : 'bg-white/85 backdrop-blur-md border-slate-100'
+        }`}
+      >
         <div className="flex items-center gap-3">
-          <img src="/logo.jpg" className="w-8 h-8 rounded-xl object-cover border border-surface-150 dark:border-surface-800" alt="CardioAI Logo" />
-          <span className="text-sm font-bold text-surface-900 dark:text-surface-100">CardioAI</span>
+          <div className="w-8 h-8 rounded-xl bg-brand-gradient flex items-center justify-center shadow-sm">
+            <Heart size={16} className="text-white animate-heartbeat" fill="white" />
+          </div>
+          <span className="font-display text-sm font-bold text-slate-900 tracking-tight">CardioAI</span>
         </div>
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/login')}>Sign In</Button>
-          <Button variant="primary" size="sm" onClick={() => navigate('/dashboard')}>
-            Get Started <ArrowRight size={14} />
-          </Button>
+
+        <nav className="hidden md:flex items-center gap-7 text-sm">
+          {[
+            { label: 'About', href: '#about' },
+            { label: 'Rhythms', href: '#rhythms' },
+            { label: 'Features', href: '#features' },
+            { label: 'Pipeline', href: '#pipeline' },
+          ].map((item) => (
+            <a
+              key={item.label}
+              href={item.href}
+              className="text-slate-500 hover:text-indigo-600 font-medium transition-colors"
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+
+        <div className="flex items-center gap-2.5">
+          {isAuthenticated ? (
+            <Button variant="primary" size="sm" onClick={() => navigate('/dashboard')}>
+              Open Dashboard <ArrowRight size={14} />
+            </Button>
+          ) : (
+            <>
+              <Button variant="ghost" size="sm" onClick={() => navigate('/login')}>
+                Sign In
+              </Button>
+              <Button variant="primary" size="sm" onClick={() => navigate('/register')}>
+                Get Started <ArrowRight size={14} />
+              </Button>
+            </>
+          )}
         </div>
       </header>
 
       {/* ── Hero ───────────────────────────────────────────── */}
-      <section className="relative min-h-[90vh] flex flex-col items-center justify-center text-center px-6 overflow-hidden bg-surface-950 text-white">
-        {/* Background glow and grid overlay */}
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(99,102,241,0.15),transparent_60%)] pointer-events-none" />
-        <div className="absolute inset-0 bg-grid-pattern opacity-10 pointer-events-none" />
-        
-        {/* ECG canvas background */}
-        <div className="absolute bottom-0 left-0 right-0 h-[450px] pointer-events-none z-0">
-          <Hero3DCanvas />
+      <section className="relative min-h-[88vh] flex flex-col items-center justify-center text-center px-6 pt-12 pb-44 overflow-hidden bg-white">
+        {/* Soft ambient glows */}
+        <div className="absolute inset-0 bg-hero-glow pointer-events-none" />
+        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-indigo-100 rounded-full blur-3xl opacity-45 pointer-events-none animate-float" />
+        <div
+          className="absolute top-1/3 right-1/4 w-72 h-72 bg-violet-100 rounded-full blur-3xl opacity-35 pointer-events-none animate-float"
+          style={{ animationDelay: '1.8s' }}
+        />
+
+        {/* Live running ECG monitor strip */}
+        <div className="absolute bottom-0 left-0 right-0 h-44 pointer-events-none">
+          <div className="max-w-6xl mx-auto px-6 flex justify-end mb-1">
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/90 border border-slate-200/80 shadow-xs text-[11px] font-medium text-slate-600">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span>LIVE · Lead II</span>
+              <span className="text-slate-300">|</span>
+              <span className="font-mono font-semibold text-indigo-600">72 BPM</span>
+            </div>
+          </div>
+          <div className="h-36 w-full">
+            <LiveECGMonitor />
+          </div>
         </div>
 
-        <div className="relative z-10 max-w-4xl mx-auto animate-fade-in flex flex-col items-center">
-          {/* Glowing Badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 text-xs font-semibold mb-8 shadow-[0_0_15px_rgba(99,102,241,0.1)]">
-            <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse" />
+        <div className="relative z-10 max-w-4xl mx-auto">
+          {/* Badge */}
+          <div
+            className="stagger-fade-up inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-600 text-xs font-semibold mb-8"
+            style={{ animationDelay: '0ms' }}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
             AI-Powered ECG Analysis Platform
           </div>
 
-          <h1 className="text-5xl lg:text-7xl font-extrabold text-white leading-tight mb-6 tracking-tight">
+          <h1
+            className="stagger-fade-up font-display text-5xl lg:text-[4rem] font-extrabold text-slate-900 leading-[1.08] mb-6 tracking-tight"
+            style={{ animationDelay: '90ms' }}
+          >
             AI-Powered{' '}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-violet-400 to-purple-400 drop-shadow-sm">
-              ECG Intelligence
-            </span>
+            <span className="text-gradient">ECG</span>{' '}
+            <span className="font-editorial text-[1.12em] text-gradient pr-1">Intelligence</span>
           </h1>
 
-          <p className="text-base lg:text-lg text-surface-400 max-w-2xl mx-auto mb-10 leading-relaxed">
-            Analyze cardiac signals, identify potential arrhythmias, and accelerate clinical ECG review
-            with deep-learning-powered signal classification.
+          <p
+            className="stagger-fade-up text-base lg:text-lg text-slate-500 max-w-2xl mx-auto mb-10 leading-relaxed"
+            style={{ animationDelay: '180ms' }}
+          >
+            Analyze cardiac signals, identify potential arrhythmias, and accelerate ECG review
+            with deep-learning-powered signal analysis.
           </p>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <div
+            className="stagger-fade-up flex flex-col sm:flex-row items-center justify-center gap-4"
+            style={{ animationDelay: '260ms' }}
+          >
             <Button
               variant="primary"
               size="lg"
               onClick={() => navigate('/ecg-analysis')}
               icon={<Activity size={18} />}
-              className="shadow-[0_0_20px_rgba(99,102,241,0.35)] hover:shadow-[0_0_30px_rgba(99,102,241,0.55)] transition-all duration-300"
+              className="hover:-translate-y-0.5 transition-transform"
             >
               Analyze ECG
             </Button>
@@ -284,101 +279,297 @@ export default function LandingPage() {
               size="lg"
               onClick={() => navigate('/dashboard')}
               iconRight={<ChevronRight size={18} />}
-              className="border-surface-700 text-surface-200 hover:bg-surface-800"
+              className="hover:-translate-y-0.5 transition-transform"
             >
               Explore Platform
             </Button>
           </div>
 
           {/* Stats */}
-          <div className="flex items-center justify-center gap-8 mt-16 flex-wrap bg-surface-900/60 backdrop-blur-md px-8 py-4 rounded-2xl border border-surface-800/80">
-            {[
-              { value: '48', label: 'MIT-BIH Records' },
-              { value: '6',  label: 'Arrhythmia Classes' },
-              { value: '95%+', label: 'Model Accuracy' },
-              { value: 'CNN+LSTM', label: 'Architecture' },
-            ].map(({ value, label }) => (
-              <div key={label} className="flex flex-col items-center px-4">
-                <span className="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-violet-400">{value}</span>
-                <span className="text-[10px] text-surface-400 font-bold uppercase tracking-wider mt-0.5">{label}</span>
-              </div>
+          <div
+            className="stagger-fade-up flex items-center justify-center gap-8 sm:gap-14 mt-14 flex-wrap"
+            style={{ animationDelay: '340ms' }}
+          >
+            <div className="flex flex-col items-center">
+              <span className="font-display text-2xl sm:text-[1.75rem] font-extrabold text-gradient tabular-nums tracking-tight">
+                <CountUp end={48} />
+              </span>
+              <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400 mt-1">
+                MIT-BIH Records
+              </span>
+            </div>
+            <div className="flex flex-col items-center">
+              <span className="font-display text-2xl sm:text-[1.75rem] font-extrabold text-gradient tabular-nums tracking-tight">
+                <CountUp end={6} />
+              </span>
+              <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400 mt-1">
+                Arrhythmia Classes
+              </span>
+            </div>
+            <div className="flex flex-col items-center">
+              <span className="font-display text-2xl sm:text-[1.75rem] font-extrabold text-gradient tabular-nums tracking-tight">
+                <CountUp end={95} suffix="%+" />
+              </span>
+              <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400 mt-1">
+                Model Accuracy
+              </span>
+            </div>
+            <div className="flex flex-col items-center">
+              <span className="font-display text-2xl sm:text-[1.75rem] font-extrabold text-gradient tabular-nums tracking-tight">
+                CNN+LSTM
+              </span>
+              <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400 mt-1">
+                Architecture
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── About the Application ────────────────────────────── */}
+      <section id="about" className="py-20 px-6 lg:px-12 bg-slate-50/75 border-y border-slate-100">
+        <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+          <ScrollReveal className="lg:col-span-6 space-y-5">
+            <p className="card-label">About CardioAI</p>
+            <h2 className="font-display text-3xl lg:text-[2.2rem] font-bold text-slate-900 leading-[1.15]">
+              Built to make ECG screening{' '}
+              <span className="font-editorial text-[1.12em] text-indigo-600">faster, clearer,</span> and verifiable
+            </h2>
+            <p className="text-slate-600 leading-relaxed">
+              CardioAI is a full-stack cardiac signal analysis workspace combining automated deep-learning
+              classification with interactive clinical review tools. Upload a Lead II recording in CSV, WFDB, or MAT
+              format and the backend runs SciPy bandpass conditioning, R-peak segmentation, and beat-by-beat Keras
+              inference in seconds.
+            </p>
+            <p className="text-slate-600 leading-relaxed">
+              Rather than acting as a black box, every prediction includes per-class probability scores, estimated
+              heart rate, RR/PR/QRS/QT/QTc intervals, signal-to-noise quality, and an interactive digital caliper so
+              you can inspect every millisecond of the waveform yourself.
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              {[
+                '0.5–40 Hz Butterworth filtering',
+                '360 Hz MIT-BIH beat segmentation',
+                'Live zoom, pan & caliper ruler',
+                'One-click A4 PDF clinical report',
+              ].map((point) => (
+                <div key={point} className="flex items-center gap-2 text-sm text-slate-700">
+                  <CheckCircle2 size={16} className="text-emerald-500 flex-shrink-0" />
+                  <span>{point}</span>
+                </div>
+              ))}
+            </div>
+          </ScrollReveal>
+
+          <div className="lg:col-span-6 grid grid-cols-1 gap-4">
+            {AUDIENCE.map(({ title, desc }, idx) => (
+              <ScrollReveal key={title} delayMs={idx * 90}>
+                <div className="card p-5 bg-white border border-slate-200/80 shadow-xs hover:-translate-y-0.5 hover:border-indigo-200 transition-all duration-300">
+                  <h3 className="text-base font-semibold text-slate-900 mb-1.5">{title}</h3>
+                  <p className="text-sm text-slate-500 leading-relaxed">{desc}</p>
+                </div>
+              </ScrollReveal>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ── Features ─────────────────────────────────────────── */}
-      <section className="py-24 px-6 lg:px-12 max-w-6xl mx-auto">
-        <div className="text-center mb-16">
-          <p className="card-label mb-2">Capabilities</p>
-          <h2 className="text-3xl font-bold text-surface-900 dark:text-surface-100">
-            End-to-End ECG Analysis Pipeline
+      {/* ── Supported Arrhythmia Classes ────────────────────── */}
+      <section id="rhythms" className="py-20 px-6 lg:px-12 max-w-6xl mx-auto">
+        <ScrollReveal className="text-center mb-14">
+          <p className="card-label mb-2">Diagnostic Coverage</p>
+          <h2 className="text-3xl font-bold text-slate-900">
+            Six Cardiac Rhythm Classifications
           </h2>
-          <p className="text-surface-500 mt-3 max-w-xl mx-auto">
-            From raw ECG upload to clinical decision support — powered by real deep learning.
+          <p className="text-slate-500 mt-3 max-w-2xl mx-auto">
+            Each uploaded recording is segmented beat-by-beat and scored across normal sinus rhythm and five key
+            arrhythmia and conduction patterns with risk stratification.
           </p>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {FEATURES.map(({ icon, title, desc, color }) => (
-            <div key={title} className="card p-6 flex gap-4 hover:shadow-card-hover group cursor-default border border-surface-100 dark:border-surface-800/60">
-              <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
-                style={{ background: `${color}18`, color }}
-              >
-                {icon}
+        </ScrollReveal>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {RHYTHM_CLASSES.map((item, idx) => (
+            <ScrollReveal key={item.code} delayMs={idx * 70}>
+              <div className="card p-5 bg-white border border-slate-200/80 flex flex-col justify-between gap-3 h-full hover:-translate-y-1 transition-all duration-300 group">
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full group-hover:scale-125 transition-transform"
+                        style={{ background: item.color }}
+                      />
+                      <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-800">
+                        {item.code}
+                      </span>
+                    </div>
+                    <Badge variant={item.risk === 'low' ? 'normal' : item.risk === 'moderate' ? 'warning' : 'danger'} dot>
+                      {item.riskLabel}
+                    </Badge>
+                  </div>
+                  <h3 className="text-sm font-semibold text-slate-800 mb-1.5">{item.name}</h3>
+                  <p className="text-xs text-slate-500 leading-relaxed">{item.desc}</p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-semibold text-surface-900 dark:text-surface-100 group-hover:text-indigo-500 transition-colors mb-1">{title}</h3>
-                <p className="text-sm text-surface-500 leading-relaxed">{desc}</p>
-              </div>
-            </div>
+            </ScrollReveal>
           ))}
         </div>
       </section>
 
-      {/* ── Pipeline ─────────────────────────────────────────── */}
-      <section className="py-20 px-6 bg-surface-50 dark:bg-surface-900/40 border-y border-surface-100 dark:border-surface-900">
-        <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-12">
-            <p className="card-label mb-2">How It Works</p>
-            <h2 className="text-3xl font-bold text-surface-900 dark:text-surface-100">
-              AI Analysis Pipeline
+      {/* ── Features ─────────────────────────────────────────── */}
+      <section id="features" className="py-20 px-6 lg:px-12 bg-slate-50/75 border-y border-slate-100">
+        <div className="max-w-6xl mx-auto">
+          <ScrollReveal className="text-center mb-14">
+            <p className="card-label mb-2">Capabilities</p>
+            <h2 className="text-3xl font-bold text-slate-900">
+              Complete Clinical &amp; Research Toolkit
             </h2>
-          </div>
-          <div className="flex flex-col lg:flex-row items-center lg:items-stretch gap-0">
-            {PIPELINE.map(({ icon, label, desc }, i) => (
-              <React.Fragment key={label}>
-                <div className="flex flex-col items-center text-center p-4 flex-1">
-                  <div className="w-12 h-12 rounded-xl bg-brand-gradient flex items-center justify-center text-white mb-3 shadow-glow">
+            <p className="text-slate-500 mt-3 max-w-xl mx-auto">
+              Everything needed from raw signal upload to calibrated waveform measurement and reporting.
+            </p>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {FEATURES.map(({ icon, title, desc, color }, idx) => (
+              <ScrollReveal key={title} delayMs={idx * 70}>
+                <div className="card p-6 flex flex-col gap-3 h-full border border-slate-200/80 hover:-translate-y-1 hover:shadow-card-hover transition-all duration-300 cursor-default bg-white group">
+                  <div
+                    className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform duration-300"
+                    style={{ background: `${color}15`, color }}
+                  >
                     {icon}
                   </div>
-                  <p className="text-sm font-semibold text-surface-800 dark:text-surface-200">{label}</p>
-                  <p className="text-xs text-surface-400 mt-1">{desc}</p>
-                </div>
-                {i < PIPELINE.length - 1 && (
-                  <div className="hidden lg:flex items-center text-surface-300 dark:text-surface-800 px-1">
-                    <ArrowRight size={18} />
+                  <div>
+                    <h3 className="font-semibold text-slate-900 mb-1.5">{title}</h3>
+                    <p className="text-sm text-slate-500 leading-relaxed">{desc}</p>
                   </div>
-                )}
-              </React.Fragment>
+                </div>
+              </ScrollReveal>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Interactive Pipeline ─────────────────────────────── */}
+      <section id="pipeline" className="py-20 px-6 bg-white">
+        <div className="max-w-6xl mx-auto">
+          <ScrollReveal className="text-center mb-12">
+            <p className="card-label mb-2">How It Works</p>
+            <h2 className="text-3xl font-bold text-slate-900">
+              AI Analysis Pipeline
+            </h2>
+            <p className="text-slate-500 mt-2 max-w-xl mx-auto text-sm">
+              Every uploaded ECG passes through six automated stages before generating your clinical dashboard and report.
+            </p>
+          </ScrollReveal>
+
+          <div
+            className="flex flex-col lg:flex-row items-center lg:items-stretch gap-2"
+            onMouseLeave={() => setPipelinePaused(false)}
+          >
+            {PIPELINE.map(({ icon, label, desc }, i) => {
+              const isActive = activeStage === i;
+              return (
+                <React.Fragment key={label}>
+                  <div
+                    onMouseEnter={() => {
+                      setPipelinePaused(true);
+                      setActiveStage(i);
+                    }}
+                    className={`flex flex-col items-center text-center p-4 flex-1 rounded-2xl border transition-all duration-500 cursor-default ${
+                      isActive
+                        ? 'bg-indigo-50/70 border-indigo-200 shadow-sm -translate-y-1'
+                        : 'bg-white border-transparent hover:border-slate-200'
+                    }`}
+                  >
+                    <div
+                      className={`w-12 h-12 rounded-xl flex items-center justify-center mb-3 transition-all duration-500 ${
+                        isActive
+                          ? 'bg-brand-gradient text-white shadow-glow-sm scale-110'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {icon}
+                    </div>
+                    <p className={`text-sm font-semibold transition-colors ${isActive ? 'text-indigo-900' : 'text-slate-800'}`}>
+                      {label}
+                    </p>
+                    <p className="font-mono text-[11px] text-slate-400 mt-1">{desc}</p>
+                  </div>
+                  {i < PIPELINE.length - 1 && (
+                    <div className="hidden lg:flex items-center justify-center w-6 relative overflow-hidden text-slate-300">
+                      <ArrowRight
+                        size={16}
+                        className={`transition-colors duration-300 ${
+                          activeStage === i ? 'text-indigo-500' : 'text-slate-300'
+                        }`}
+                      />
+                      {activeStage === i && (
+                        <span className="absolute left-0 w-1.5 h-1.5 rounded-full bg-indigo-500 animate-flow-dot" />
+                      )}
+                    </div>
+                  )}
+                </React.Fragment>
+              );
+            })}
           </div>
         </div>
       </section>
 
       {/* ── Tech Stack ───────────────────────────────────────── */}
-      <section className="py-16 px-6 max-w-4xl mx-auto text-center">
-        <p className="card-label mb-6">Built With</p>
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          {TECHS.map((t) => (
-            <span key={t} className="badge badge-muted text-sm px-4 py-1.5 text-xs">{t}</span>
-          ))}
+      <section className="py-14 px-6 bg-slate-50/75 border-y border-slate-100">
+        <div className="max-w-4xl mx-auto text-center">
+          <p className="card-label mb-6">Technology Stack</p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {TECHS.map((t) => (
+              <span
+                key={t}
+                className="badge badge-muted px-4 py-1.5 text-xs border border-slate-200/80 bg-white hover:border-indigo-200 hover:text-indigo-700 transition-colors"
+              >
+                {t}
+              </span>
+            ))}
+          </div>
         </div>
+      </section>
+
+      {/* ── Get Started CTA ─────────────────────────────────── */}
+      <section className="py-16 px-6 bg-white">
+        <ScrollReveal>
+          <div className="max-w-4xl mx-auto rounded-3xl p-8 lg:p-10 text-center border border-indigo-100 bg-gradient-to-br from-white via-indigo-50/40 to-violet-50/50 shadow-sm">
+            <h2 className="text-2xl lg:text-3xl font-bold text-slate-900 mb-3">
+              Start analyzing ECG recordings in seconds
+            </h2>
+            <p className="text-sm lg:text-base text-slate-500 max-w-xl mx-auto mb-7">
+              Sign in with your account, register for free, or enter immediately as a guest to upload an ECG file and
+              review AI classification and waveform intervals.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={() => navigate('/ecg-analysis')}
+                icon={<Activity size={17} />}
+                className="hover:-translate-y-0.5 transition-transform"
+              >
+                Launch ECG Analyzer
+              </Button>
+              <Button
+                variant="secondary"
+                size="lg"
+                onClick={() => navigate(isAuthenticated ? '/dashboard' : '/register')}
+                className="hover:-translate-y-0.5 transition-transform"
+              >
+                {isAuthenticated ? 'Open Dashboard' : 'Create Free Account'}
+              </Button>
+            </div>
+          </div>
+        </ScrollReveal>
       </section>
 
       {/* ── Disclaimer banner ─────────────────────────────────── */}
       <div className="px-6 pb-12">
-        <div className="max-w-4xl mx-auto p-4 rounded-2xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/30 text-center">
-          <p className="text-xs text-amber-700 dark:text-amber-300">
+        <div className="max-w-4xl mx-auto p-4 rounded-2xl bg-amber-50 border border-amber-200/80 text-center">
+          <p className="text-xs text-amber-800">
             <strong>Medical Disclaimer:</strong> CardioAI is an AI-assisted clinical decision-support and research prototype.
             It does not replace diagnosis by a qualified healthcare professional.
           </p>
@@ -386,13 +577,13 @@ export default function LandingPage() {
       </div>
 
       {/* ── Footer ───────────────────────────────────────────── */}
-      <footer className="border-t border-surface-100 dark:border-surface-800 py-8 px-6 text-center">
+      <footer className="border-t border-slate-100 py-8 px-6 text-center bg-white">
         <div className="flex items-center justify-center gap-2 mb-2">
           <Heart size={14} className="text-indigo-500" />
-          <span className="text-sm font-semibold text-surface-700 dark:text-surface-300">CardioAI</span>
+          <span className="font-display text-sm font-semibold text-slate-800">CardioAI</span>
         </div>
-        <p className="text-xs text-surface-400">
-          AI-Powered ECG Arrhythmia Detection Platform · Portfolio Project · MIT-BIH Dataset (PhysioNet)
+        <p className="text-xs text-slate-400">
+          AI-Powered ECG Arrhythmia Detection Platform · Clinical Decision Support · MIT-BIH Dataset (PhysioNet)
         </p>
       </footer>
     </div>

@@ -7,7 +7,8 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, fullName: string) => Promise<void>;
+  register: (email: string, password: string, fullName: string, role?: string) => Promise<void>;
+  loginAsGuest: () => Promise<void>;
   logout: () => void;
 }
 
@@ -38,8 +39,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(u);
   };
 
-  const register = async (email: string, password: string, fullName: string) => {
-    await authApi.register({ email, password, full_name: fullName });
+  const register = async (email: string, password: string, fullName: string, role?: string) => {
+    await authApi.register({ email, password, full_name: fullName, role });
+    const u = await authApi.me();
+    setUser(u);
+  };
+
+  const loginAsGuest = async () => {
+    await authApi.guest();
     const u = await authApi.me();
     setUser(u);
   };
@@ -53,7 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider value={{
       user, isLoading,
       isAuthenticated: !!user,
-      login, register, logout,
+      login, register, loginAsGuest, logout,
     }}>
       {children}
     </AuthContext.Provider>

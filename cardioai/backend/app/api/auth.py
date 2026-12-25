@@ -1,3 +1,4 @@
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
@@ -21,7 +22,7 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str
     full_name: str
-    role: Optional[str] = "clinician"
+    role: Optional[str] = "member"
 
 class TokenResponse(BaseModel):
     access_token: str
@@ -58,7 +59,8 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = De
 
 @router.post("/register", response_model=TokenResponse)
 async def register(data: RegisterRequest, db: Session = Depends(get_db)):
-    db_user = db.query(User).filter(User.email == data.email).first()
+    normalized_email = data.email.strip().lower()
+    db_user = db.query(User).filter(User.email == normalized_email).first()
     if db_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -66,10 +68,10 @@ async def register(data: RegisterRequest, db: Session = Depends(get_db)):
         )
     hashed = hash_password(data.password)
     user = User(
-        email=data.email,
+        email=normalized_email,
         hashed_password=hashed,
-        full_name=data.full_name,
-        role=data.role
+        full_name=data.full_name.strip(),
+        role=(data.role or "member").strip()
     )
     db.add(user)
     db.commit()
@@ -79,7 +81,8 @@ async def register(data: RegisterRequest, db: Session = Depends(get_db)):
 
 @router.post("/login", response_model=TokenResponse)
 async def login(data: LoginRequest, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == data.email).first()
+    normalized_email = data.email.strip().lower()
+    user = db.query(User).filter(User.email == normalized_email).first()
     if not user or not verify_password(data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -87,6 +90,23 @@ async def login(data: LoginRequest, db: Session = Depends(get_db)):
             headers={"WWW-Authenticate": "Bearer"},
         )
     access_token = create_access_token(data={"sub": user.email})
+    return {"access_token": access_token, "token_type": "bearer"}
+
+@router.post("/guest", response_model=TokenResponse)
+async def guest_login(db: Session = Depends(get_db)):
+    """Issues an instant guest session token so any visitor can access the platform."""
+    guest_suffix = uuid.uuid4().hex[:8]
+    guest_email = f"guest-{guest_suffix}@guest.cardioai.local"
+    guest_user = User(
+        email=guest_email,
+        hashed_password=hash_password(uuid.uuid4().hex),
+        full_name="Guest Visitor",
+        role="guest",
+    )
+    db.add(guest_user)
+    db.commit()
+    db.refresh(guest_user)
+    access_token = create_access_token(data={"sub": guest_user.email})
     return {"access_token": access_token, "token_type": "bearer"}
 
 @router.get("/me", response_model=UserResponse)
