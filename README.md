@@ -1,17 +1,5 @@
 # 🫀 CardioAI — AI-Powered ECG Intelligence & Arrhythmia Detection
 
-\<p align="center">   \*\*An intelligent ECG analysis platform powered by Deep Learning and Biomedical Signal Processing.\*\* \</p>
-
-\<p align="center">   \<img src="docs/images/dashboard.png" alt="CardioAI Dashboard" width="100%"> \</p>
-
-\<p align="center">
-&#x20; \<img src="[https://img.shields.io/badge/Python-FastAPI-blue?logo=fastapi](https://img.shields.io/badge/Python-FastAPI-blue?logo=fastapi)">
-&#x20; \<img src="[https://img.shields.io/badge/React-TypeScript-blue?logo=react](https://img.shields.io/badge/React-TypeScript-blue?logo=react)">
-&#x20; \<img src="[https://img.shields.io/badge/Deep%20Learning-CNN--LSTM-purple](https://img.shields.io/badge/Deep%20Learning-CNN--LSTM-purple)">
-&#x20; \<img src="[https://img.shields.io/badge/Database-SQLite-lightgrey?logo=sqlite](https://img.shields.io/badge/Database-SQLite-lightgrey?logo=sqlite)">
-&#x20; \<img src="[https://img.shields.io/badge/Container-Docker-blue?logo=docker](https://img.shields.io/badge/Container-Docker-blue?logo=docker)">
-\</p>
-
 ## 📌 Overview
 
 CardioAI is an AI-powered ECG Intelligence platform designed to analyze electrocardiogram (ECG) signals and identify abnormal cardiac rhythm patterns using deep learning.
